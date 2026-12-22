@@ -134,6 +134,39 @@ input[type=range]{width:100%;accent-color:var(--amber);height:32px}
 </style>
 </head>
 <body>
+<!-- 🔒 챕터 순차 잠금 오버레이 (직전 챕터 미클리어 시에만 표시) -->
+<style id="sz-lock-style">
+#sz-lock{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;padding-left:calc(20px + env(safe-area-inset-left,0px));padding-right:calc(20px + env(safe-area-inset-right,0px));padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));background:#05070b;background-image:radial-gradient(ellipse at 50% 18%,#1b1407 0%,#0b0906 52%,#05070b 100%);color:#f3ead8;font-family:-apple-system,'Segoe UI','Malgun Gothic',sans-serif;text-align:center;overflow:auto;-webkit-user-select:none;user-select:none}
+#sz-lock *{box-sizing:border-box;margin:0;padding:0}
+#sz-lock .szl-card{width:100%;max-width:420px;margin:auto;padding:32px 24px 26px;border-radius:20px;background:linear-gradient(180deg,rgba(31,24,12,.96),rgba(13,11,8,.98));border:1px solid rgba(217,179,108,.38);box-shadow:0 24px 60px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,220,150,.08)}
+#sz-lock .szl-badge{display:flex;align-items:center;justify-content:center;width:64px;height:64px;margin:0 auto 14px;border-radius:50%;background:rgba(217,179,108,.12);border:1px solid rgba(217,179,108,.45);font-size:30px;line-height:1}
+#sz-lock .szl-kicker{margin:0 0 8px;font-size:.72rem;font-weight:800;letter-spacing:.24em;color:#d9b36c}
+#sz-lock .szl-title{margin:0 0 10px;font-size:1.28rem;font-weight:800;line-height:1.4;letter-spacing:-.02em;color:#fff7e6;word-break:keep-all}
+#sz-lock .szl-desc{margin:0 0 22px;font-size:.94rem;line-height:1.75;color:#cdbfa4;word-break:keep-all}
+#sz-lock .szl-desc b{color:#f5d9a3}
+#sz-lock .szl-btns{display:flex;flex-direction:column;gap:10px}
+#sz-lock .szl-prev,#sz-lock .szl-exit{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;padding:13px 18px;border-radius:12px;font:inherit;font-size:.98rem;font-weight:800;line-height:1.3;text-decoration:none;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+#sz-lock .szl-prev{background:#d9b36c;border:1px solid #e8c983;color:#1a1206 !important;box-shadow:0 8px 22px rgba(217,179,108,.28)}
+#sz-lock .szl-prev:hover,#sz-lock .szl-prev:focus-visible{background:#e8c983}
+#sz-lock .szl-exit{background:rgba(255,255,255,.04);border:1px solid rgba(217,179,108,.32);color:#e9dcc3}
+#sz-lock .szl-exit:hover,#sz-lock .szl-exit:focus-visible{background:rgba(217,179,108,.12);border-color:rgba(217,179,108,.6)}
+#sz-lock .szl-prev:focus-visible,#sz-lock .szl-exit:focus-visible{outline:2px dashed #f5d9a3;outline-offset:2px}
+#sz-lock .szl-note{margin:16px 0 0;font-size:.78rem;line-height:1.6;color:#8f826b}
+@media (max-width:360px){#sz-lock .szl-card{padding:26px 18px 22px}#sz-lock .szl-title{font-size:1.12rem}}
+</style>
+<div id="sz-lock" role="alertdialog" aria-modal="true" aria-labelledby="szl-title" aria-describedby="szl-desc">
+  <div class="szl-card">
+    <div class="szl-badge" aria-hidden="true">🔒</div>
+    <div class="szl-kicker">CHAPTER LOCKED</div>
+    <h1 class="szl-title" id="szl-title">🔒 이전 챕터를 먼저 완료해 주세요</h1>
+    <p class="szl-desc" id="szl-desc">제1챕터 〈<b>사라진 증인, 첫 번째 단말기</b>〉을(를) 완료해야 제2챕터가 열립니다.</p>
+    <div class="szl-btns">
+      <a class="szl-prev" id="szl-prev" href="./silent_zone_ch01.html">▶ 제1챕터로 이동</a>
+      <button class="szl-exit" id="szl-exit" type="button">← 허브로 돌아가기</button>
+    </div>
+    <p class="szl-note">같은 브라우저에서 이전 챕터를 완료하면 이어서 열립니다.</p>
+  </div>
+</div>
 <div id="app">
   <div id="stage-viewport">
     <div id="stage-wrapper"></div>
@@ -248,6 +281,59 @@ input[type=range]{width:100%;accent-color:var(--amber);height:32px}
   </div>
 </div>
 
+<script id="sz-lock-guard">
+(function(){
+  /* 직전 챕터 클리어 키 확인 — 실제 저장 키: ch0N_cleared='true' / silentzone_cleared{ch0N:true} / silentzone_progress{ch0N_cleared:true} */
+  var PREV_KEY='ch01', THIS_NUM=2;
+  var unlocked=false;
+  try{
+    if(localStorage.getItem(PREV_KEY+'_cleared')==='true') unlocked=true;
+    else{
+      var map=JSON.parse(localStorage.getItem('silentzone_cleared')||'{}');
+      if(map&&map[PREV_KEY]===true) unlocked=true;
+      else{
+        var prog=JSON.parse(localStorage.getItem('silentzone_progress')||'{}');
+        if(prog&&prog[PREV_KEY+'_cleared']===true) unlocked=true;
+      }
+    }
+  }catch(e){}
+  var el=document.getElementById('sz-lock');
+  var st=document.getElementById('sz-lock-style');
+  if(unlocked){
+    if(el&&el.parentNode)el.parentNode.removeChild(el);
+    if(st&&st.parentNode)st.parentNode.removeChild(st);
+    window.__SZ_LOCKED__=false;
+    return;
+  }
+  window.__SZ_LOCKED__=true;
+  try{document.title='무음지대: 9인의 기록 — 🔒 이전 챕터를 먼저 완료해 주세요';}catch(e){}
+  /* 배경 게임 UI 비활성화(클릭·포커스·보조기술 차단). 오버레이와 스크립트/스타일만 남긴다. */
+  try{
+    var kids=document.body.children;
+    for(var i=0;i<kids.length;i++){
+      var k=kids[i];
+      if(k===el||k===st||k.tagName==='SCRIPT'||k.tagName==='STYLE') continue;
+      k.setAttribute('inert','');k.setAttribute('aria-hidden','true');
+    }
+  }catch(e){}
+  /* 배경 키 입력 차단(오버레이 내부 조작은 허용) */
+  function blockKey(e){
+    if(el&&el.contains(e.target)) return;
+    e.stopImmediatePropagation();e.preventDefault();
+  }
+  document.addEventListener('keydown',blockKey,true);
+  document.addEventListener('keyup',blockKey,true);
+  document.addEventListener('keypress',blockKey,true);
+  var exitBtn=document.getElementById('szl-exit');
+  if(exitBtn)exitBtn.addEventListener('click',function(){
+    if(window.parent!==window){
+      window.parent.postMessage({type:'escape_room_exit',series:'silentzone',chapter:THIS_NUM},'*');
+    }else{
+      window.location.href='https://kidrunki.com/games/silent-zone/';
+    }
+  });
+})();
+</script>
 <script>
 'use strict';
 const CH = {"ending": {"text": "폐모텔 주소는 확보했다.\n그러나 주소를 특정한 그 순간, 모텔 CCTV가 꺼졌다.\n\n누군가 이 수사를 실시간으로 보고 있다.\n기록을 지우는 자들은, 기록이 만들어지는 순간부터 지켜보고 있었다.\n\n서연이 조용히 말했다.\n“선배, 모텔로 가요. 카메라가 꺼진 곳에, 진짜 기록이 있을 거예요.”", "title": "꺼진 카메라"}, "evidence": [{"id": "cloned_cert_log", "name": "복제 인증서 발급 로그", "requires": [], "say": "선배, 이거 보세요. 제 인증서를 복제한 IP, 내부망 대역이에요. …내부 사람이예요.", "spot": "ev_cert_log", "text": "서연의 인증서가 복제된 발급 로그를 끝까지 추적하면, 발급 IP가 경찰 내부망 대역으로 확인됩니다. 복제한 사람은 내부에 있습니다."}, {"id": "retired_seal", "name": "폐기된 법인 인감", "requires": ["ledger"], "say": "인감을 버린 게 아니라 숨긴 거예요, 선배. 기록해 둘게요.", "spot": "trash", "text": "쓰레기통 아래쪽에서 인감 등록 말소 도장이 찍힌 법인 인감이 나옵니다. 버려진 게 아니라 숨겨둔 것입니다. 언젠가 같은 인감이 다른 곳에서 나타날 수 있습니다."}], "hook": "서연이 먼저 입을 열었다. “어젯밤, 제 단말기가 지목된 거… 알고 있었어요.” 신뢰가 흔들린 채, 삭제 예약이 걸린 위장 법인의 장부를 건져내야 한다.", "key": "ch02", "num": 2, "opening": "SSD 계좌 흔적과 법인 등기를 대조해 위장 법인의 주소를 특정했다. 다음 날 아침, 압수수색영장을 받아 서도현과 강서연 두 사람만 움직인다. 내부 유출 위험 때문에 팀장이 소수 인원을 승인했고, 같은 건물 지하의 세탁 창구까지 영장 범위에 포함됐다.\n\n출발 전 사무실에서 서연이 먼저 입을 열었다. “선배, 어젯밤 제 단말기가 지목된 거… 알고 있었어요. 겁이 나서 바로 말 못 했어요. 대신 인증서 복제 흔적을 보여드릴게요. 그리고 이 법인 서버, 원격 삭제 예약이 걸려 있어요. 도착하면 장부부터 건져야 해요.”", "puzzles": [{"adHint": "정답 힌트 — 한빛상사 · 4,800만 · 3/4 ↔ 입금 4,800만 · 3/4 · 한빛상사 / 대성물류 · 1,250만 · 3/7 ↔ 입금 1,250만 · 3/7 · 대성물류 / 기록관리비 · 900만 · 3/11 ↔ 출금 900만 · 3/11 · (수취인 공란) / 미래컨설팅 · 3,300만 · 3/15 ↔ 출금 3,300만 · 3/15 · 미래컨설팅 / 기록관리비 · 900만 · 4/11 ↔ 출금 900만 · 4/11 · (수취인 공란) / 청운전자 · 760만 · 4/18 ↔ 출금 760만 · 4/18 · 청운전자", "desc": "서버에 원격 삭제 예약이 걸려 있습니다. 장부 카드가 회색으로 바래기 전에, 법인 장부와 실제 입출금 내역을 짝지으세요. 왼쪽 카드를 고르고 오른쪽에서 짝을 찾으면 고정됩니다.", "hints": ["왼쪽 장부 카드와 오른쪽 입출금 내역을 나란히 놓고 보세요. 이름이 적힌 항목과 비어 있는 항목이 섞여 있습니다.", "금액과 날짜가 함께 맞는 것끼리 대조하세요. 이름이 비어 있는 항목은, 장부 쪽에 어떤 이름으로 적혀 있는지 거꾸로 찾아보는 편이 빠릅니다.", "정상 거래부터 고정해 나가면 짝이 없는 입금이 남습니다. 그 남는 돈이 이 장부의 핵심입니다."], "id": "ledger", "item": {"desc": "장부에 없는 공란 입금 8,100만 원의 흐름. 기록관리비 900만 원이 매달 수취인 공란으로 나간다.", "name": "이중 장부 사본"}, "kind": "main", "left": [{"id": "l1", "match": "r3", "okText": "일치합니다. 정상 거래예요.", "text": "한빛상사 · 4,800만 · 3/4"}, {"id": "l2", "match": "r1", "okText": "일치합니다.", "text": "대성물류 · 1,250만 · 3/7"}, {"id": "l3", "match": "r5", "okText": "기록관리비… 매달 같은 금액이 나가요.", "text": "기록관리비 · 900만 · 3/11"}, {"id": "l4", "match": "r2", "okText": "일치합니다.", "text": "미래컨설팅 · 3,300만 · 3/15"}, {"id": "l5", "match": "r6", "okText": "또 기록관리비. 존재하지 않는 회사가 매달 받아가고 있어요.", "text": "기록관리비 · 900만 · 4/11"}, {"id": "l6", "match": "r4", "okText": "일치합니다.", "text": "청운전자 · 760만 · 4/18"}], "leftLabel": "법인 장부", "objective": "이중 장부와 실제 입출금을 대조해 장부에 없는 돈을 찾으세요", "requires": [], "right": [{"id": "r1", "text": "입금 1,250만 · 3/7 · 대성물류"}, {"id": "r2", "text": "출금 3,300만 · 3/15 · 미래컨설팅"}, {"id": "r3", "text": "입금 4,800만 · 3/4 · 한빛상사"}, {"id": "r4", "text": "출금 760만 · 4/18 · 청운전자"}, {"id": "r5", "text": "출금 900만 · 3/11 · (수취인 공란)"}, {"id": "r6", "text": "출금 900만 · 4/11 · (수취인 공란)"}, {"id": "r7", "text": "입금 2,700만 · 3/22 · (송금인 공란)"}, {"id": "r8", "text": "입금 2,700만 · 3/23 · (송금인 공란)"}, {"id": "r9", "text": "입금 2,700만 · 3/24 · (송금인 공란)"}], "rightLabel": "실제 입출금", "scene": 0, "solveSay": "선배, 8,100만. SSD 계좌 흔적과 금액이 같아요. 이 돈이 어디서 왔는지가 다음 질문이에요.", "solveText": "장부에 없는 돈 8,100만 원. 사흘에 걸쳐 쪼개 들어온 공란 입금의 합계가, 1챕터 SSD에서 본 계좌 흔적 금액과 정확히 일치합니다.", "title": "이중 장부 대조", "type": "match", "wrongSay": "선배, 그 조합은 아니에요. 짝이 없는 입금이 왜 남는지 보세요.", "wrongText": "금액이나 날짜가 어긋나요. 그런데 보세요, 공란 입금이 사흘 연속 같은 금액이에요. 쪼개기 입금 수법이죠."}, {"adHint": "정답 힌트 — 이상 건: 유령무역 · 승인 20260309-1024 · 조회 결과 없음 / 기록관리(주) · 사업자번호 110-81-44213 · 체크섬 불일치 / 유령무역 · 승인 20260409-1025 · 조회 결과 없음 / 기록관리(주) · 승인 20260511-0009 · 조회 결과 없음", "checkLabel": "가짜 계산서 확정", "desc": "계산서 목록에서 가짜를 골라내세요. 서연의 기준은 이렇습니다. “진짜는 국세청 조회가 돼요. 가짜는 조회 자체가 안 되거나, 사업자번호 검증에서 걸려요.” 각 행의 조회 결과와 검증 표시를 대조해, 이상한 건을 모두 선택하고 확정하세요.", "hints": ["각 계산서 행의 끝부분, 조회 결과가 어떻게 적혀 있는지부터 보세요.", "서연이 말한 두 가지 이상 신호를 기준으로 삼으세요. 조회가 되는 건과 안 되는 건, 번호 검증에서 걸리는 건을 나눠 보세요.", "정상이라고 확인되는 건을 제외하고 남는 것을 전부 고르세요. 발행처 이름이 반복되는지도 함께 보세요."], "id": "tax", "item": {"desc": "유령무역·기록관리(주) 명의 가짜 전자세금계산서 4건.", "name": "가짜 계산서 목록"}, "kind": "main", "missedText": "아직 가짜가 남아 있어요. 조회 결과 없음과 체크섬 불일치를 찾으세요.", "objective": "가짜 전자세금계산서를 골라내세요", "requires": ["ledger"], "rows": [{"id": "t1", "text": "한빛상사 · 승인 20260304-8811 · 조회 정상"}, {"anomaly": true, "id": "t2", "text": "유령무역 · 승인 20260309-1024 · 조회 결과 없음"}, {"id": "t3", "text": "대성물류 · 승인 20260307-5520 · 조회 정상"}, {"anomaly": true, "id": "t4", "text": "기록관리(주) · 사업자번호 110-81-44213 · 체크섬 불일치"}, {"id": "t5", "text": "미래컨설팅 · 승인 20260315-9032 · 조회 정상"}, {"id": "t6", "text": "청운전자 · 승인 20260418-2210 · 조회 정상"}, {"anomaly": true, "id": "t7", "text": "유령무역 · 승인 20260409-1025 · 조회 결과 없음"}, {"id": "t8", "text": "한빛상사 · 승인 20260402-7741 · 조회 정상"}, {"anomaly": true, "id": "t9", "text": "기록관리(주) · 승인 20260511-0009 · 조회 결과 없음"}], "scene": 0, "solveSay": "기록관리(주). 이름부터 노골적이네요. 이 회사, 실체는 세탁 창구 쪽에 있을 거예요.", "solveText": "가짜 계산서 네 건. 발행처는 유령무역과 기록관리(주). 기록관리비는 이 가짜 회사로 흘러가고 있었습니다.", "title": "전자세금계산서 불일치 추적", "type": "filter", "wrongSay": "선배, 기준은 두 가지예요. 조회가 안 되거나, 체크섬이 틀리거나.", "wrongText": "정상 건이 섞여 있어요. 조회가 되는 건 진짜예요."}, {"adHint": "정답 힌트 — 동그라미 친 날짜: 11,11,11 (으)로 입력하세요.", "desc": "벽 달력에는 세 날짜에 동그라미가 쳐져 있고, 옆 메모에는 거래처 이니셜이 적혀 있습니다. 월렛 복구 문구의 지워진 단어를 좁힐 단서입니다. 장부에서 반복되는 지출 날짜와 겹쳐 보고, 표시된 날짜의 '일' 부분을 순서대로 입력하세요.", "fields": [{"accept": ["11,11,11", "3/11,4/11,5/11", "11, 11, 11"], "id": "days", "label": "동그라미 친 날짜 (예: 4,11,18)", "placeholder": "쉼표로 구분"}], "hints": ["달력의 표시만 보지 말고, 장부에서 돈이 나간 날짜들과 겹쳐 보세요.", "매달 반복되는 지출이 있습니다. 그 지출이 일어나는 날과 달력 표시가 같은 리듬인지 확인하세요.", "입력할 것은 세 날짜의 '일' 부분뿐입니다. 세 번 모두 같은 숫자라는 점이 단서입니다."], "id": "calendar", "item": {"desc": "매달 11일, 기록관리비 출금일에 동그라미.", "name": "달력 표시 기록"}, "kind": "sub", "objective": "달력과 메모에서 월렛 복구 단서를 모으세요", "requires": [], "scene": 0, "solveSay": "매달 11일이에요, 선배. 돈이 나가는 날을 표시해 둔 거예요.", "solveText": "매달 11일. 기록관리비가 나가는 날마다 달력에 동그라미가 쳐져 있습니다. 복구 문구의 한 단어가 '열하나' 계열로 좁혀집니다.", "title": "벽 달력의 표시", "type": "code", "wrongText": "달력을 다시 보세요. 동그라미는 세 개예요."}, {"adHint": "정답 힌트 — 녹화 시각 (분) 172~188분", "desc": "창구 CCTV 녹화를 시간 슬라이더로 밀어보세요. 서연이 무전으로 안내합니다. “새벽 3시 전후, 출입 기록이 없는 시간대예요. 화면이 한 번 끊기는 지점을 찾아보세요.”", "hints": ["출입 기록이 비어 있는 시간대를 먼저 찾으세요. 서연이 무전으로 짚어 준 무렵입니다.", "슬라이더를 천천히 밀면서 화면이 매끄럽게 이어지지 않는 지점을 찾으세요. 끊김은 길지 않습니다.", "서연이 말한 시각의 조금 전부터, 한 칸씩 옮기듯 좁혀 가 보세요."], "id": "cctv", "item": {"desc": "새벽 2:57~3:01 녹화 중단. 직전 프레임에 낯익은 실루엣.", "name": "CCTV 끊긴 구간"}, "kind": "sub", "meterLabel": "새벽 3시 전후에서 화면이 끊기는 구간을 찾으세요.", "objective": "CCTV 시간을 밀어 새벽의 실루엣을 찾으세요", "requires": ["tax"], "scene": 1, "sliders": [{"label": "녹화 시각 (분)", "max": 188, "min": 172, "range": [0, 360], "start": 40, "unit": "분"}], "solveSay": "선배… 저 걸음걸이, 아는 사람 같아요. 누구인지는… 아직 말 못 하겠어요.", "solveText": "새벽 2시 57분, 화면이 4분간 끊깁니다. 끊기기 직전 프레임에 외투를 입은 실루엣이 스칩니다. 얼굴은 보이지 않지만 걸음걸이가 낯익습니다.", "title": "CCTV 출입 기록 스크럽", "type": "sliders"}, {"adHint": "정답 힌트 — 수수료율: 5 (으)로 입력하세요.", "desc": "전광판 환율은 1,380원, 옆 수기 메모에는 1,311원이 적혀 있습니다. 차액이 세탁 수수료라면 수수료율은 몇 퍼센트입니까? (정수)", "fields": [{"accept": ["5", "5%"], "id": "fee", "label": "수수료율 (%)", "numeric": true, "placeholder": "예: 3"}], "hints": ["전광판 숫자와 수기 메모 숫자를 나란히 놓고, 어느 쪽이 기준인지 보세요.", "두 숫자의 차액을 구한 뒤, 그 차액이 기준 환율에서 차지하는 비율을 백분율로 바꿔 보세요.", "나눗셈의 분모는 메모가 아니라 전광판 쪽입니다. 결과는 깔끔한 정수로 떨어집니다."], "id": "rate", "item": {"desc": "전광판과 수기 메모의 환율 차이로 도출.", "name": "세탁 수수료율 5%"}, "kind": "sub", "objective": "환율판과 수기 메모의 차이로 수수료율을 도출하세요", "requires": [], "scene": 1, "solveSay": "5퍼센트예요. 총책 몫이 따로 빠져나가고 있어요.", "solveText": "수수료율 5%. 자금 총책의 몫이 계산됩니다. 8,100만 원의 5%는 405만 원, 장부의 어느 항목과도 맞지 않는 돈입니다.", "title": "환율판의 어긋난 숫자", "type": "code", "wrongText": "차액 69원이 1,380원의 몇 퍼센트인지 계산해 보세요."}, {"adHint": "정답 힌트 — 첫 번째 단어: 열하나, 두 번째 단어: 기록관리, 세 번째 단어: 기록 (으)로 입력하세요.", "blockedSay": "선배, 복구 문구의 지워진 단어는 앞 장면 단서가 있어야 좁혀져요. 장부, 계산서, 달력부터요.", "desc": "월렛 복구 문구 12단어 중 세 단어가 지워져 있습니다. 아래 문구의 빈칸이 그 자리입니다. 단서는 셋입니다. 달력에 표시된 날짜를 우리말 숫자 단어로 바꾼 것, 가짜 회사 이름에서 법인 표기를 떼어낸 부분, 그리고 김지훈 패킷의 마지막 단어입니다. 서연이 패킷 꼬리말의 메타데이터를 복원했습니다. “이 ＿＿은 지워지지 않는다.” 두 글자이고, 첫 글자는 ‘기’입니다. 남겨진 흔적을 뜻하는 말입니다. 앞 장면에서 모은 기록을 겹쳐 세 단어를 입력하세요.", "fields": [{"accept": ["열하나", "11"], "id": "w1", "label": "첫 번째 단어 (달력)", "placeholder": "숫자 단어"}, {"accept": ["기록관리"], "id": "w2", "label": "두 번째 단어 (가짜 회사)", "placeholder": "회사 이름에서"}, {"accept": ["기록"], "id": "w3", "label": "세 번째 단어 (패킷의 마지막)", "placeholder": "김지훈의 단어"}], "hints": ["세 단어의 출처는 각각 다릅니다. 달력, 가짜 회사, 그리고 김지훈의 패킷을 떠올리세요.", "숫자는 우리말 숫자 단어로 바꾸고, 회사 이름은 법인 표기를 떼어낸 형태로 생각하세요. 마지막 단어는 패킷의 끝을 기억해 내는 문제입니다.", "두 번째 단어와 세 번째 단어는 닮아 있습니다. 세 번째가 더 짧고, 이 사건 전체를 관통하는 말입니다."], "id": "wallet", "item": {"desc": "복구 문구가 김지훈 패킷의 마지막 단어와 겹친다. 자금 총책의 지갑.", "name": "월렛 거래 내역"}, "kind": "main", "objective": "앞 장면 단서를 조합해 월렛 복구 문구를 완성하세요", "phrase": "복구 문구 (12단어): 강 · 다리 · 새벽 · ＿＿＿(첫 번째) · 창문 · 우산 · 신호 · ＿＿＿(두 번째) · 복도 · 거울 · 약속 · ＿＿＿(세 번째)", "requires": ["ledger", "tax", "calendar"], "scene": 1, "solveSay": "선배… 김지훈 씨, 도망친 게 아니었어요. 지워지기 전에 흔적을 뿌려 둔 거예요. 우리한테요.", "solveText": "월렛이 열립니다. 복구 문구의 마지막 단어들이 김지훈이 남긴 제보 패킷의 마지막 단어들과 겹칩니다. 그는 도망친 게 아니었습니다. 지워지기 전에, 흔적을 흩뿌려 둔 것입니다.", "title": "하드웨어 월렛 복구", "type": "code", "wrongSay": "선배, 틀린 단어는 다른 지갑을 열어요. 달력 숫자, 회사 이름, 패킷 마지막 단어. 셋을 겹쳐요.", "wrongText": "월렛이 잔액 0인 다른 지갑을 열어 보여줍니다. 다른 지갑이 실제로 존재한다는 뜻이에요. 단서를 다시 겹쳐보세요."}, {"adHint": "정답 힌트 — 순서: SSD 계좌 흔적 (8,100만) → 위장 법인 공란 입금 → 기록관리(주) 기록관리비 → 세탁 창구 월렛 → 폐모텔 접선 예약금", "answer": ["c1", "c2", "c3", "c4", "c5"], "blockedSay": "선배, 흐름의 마디가 아직 비어 있어요. 장부, 계산서, 월렛부터예요.", "cards": [{"id": "c1", "text": "SSD 계좌 흔적 (8,100만)"}, {"id": "c2", "text": "위장 법인 공란 입금"}, {"id": "c3", "text": "기록관리(주) 기록관리비"}, {"id": "c4", "text": "세탁 창구 월렛"}, {"id": "c5", "text": "폐모텔 접선 예약금"}], "desc": "돈이 흐른 순서를 배치하세요. 1챕터 SSD 계좌에서 시작해, 다음 접선지에서 끝납니다.", "hints": ["각 카드가 돈의 어느 단계에서 생긴 기록인지, 카드 문구를 하나씩 읽어 보세요.", "돈이 들어온 곳에서 나간 곳으로 방향을 잡으세요. 법인을 거친 돈이 어디로 빠져나갔는지가 중간 마디입니다.", "접선과 관련된 기록은 흐름의 맨 끝입니다. 거꾸로 거슬러 올라가면 중간 순서가 좁혀집니다."], "id": "finale", "item": {"desc": "자금 총책의 다음 접선 장소. 특정 직후 모텔 CCTV가 꺼졌다.", "name": "폐모텔 접선 주소"}, "kind": "finale", "objective": "자금 흐름을 연결해 다음 접선지를 특정하세요", "requires": ["ledger", "tax", "wallet"], "scene": 1, "slots": ["출발", "경유 1", "경유 2", "경유 3", "도착"], "solveSay": "선배, 모텔 CCTV가 지금 꺼졌어요. …누군가 우리를 보고 있어요.", "solveText": "흐름이 완성됩니다. 마지막 마디는 폐모텔 접선 예약금. 주소가 특정되는 순간, 모텔 CCTV 피드가 실시간으로 꺼집니다. 누군가 이 수사를 보고 있습니다.", "title": "자금 흐름 완성", "type": "order", "wrongSay": "선배, 돈의 방향을 따라가세요. SSD에서 시작해요.", "wrongText": "돈이 역류하는 그림이 됩니다. 이 방향이면 세탁이 아니라 환불이에요."}], "scenes": [{"name": "위장 법인 사무실", "short": "사무실", "spots": [{"h": 42, "id": "ledger", "label": "이중 장부와 입출금 내역", "w": 30, "x": 8, "y": 42}, {"h": 38, "id": "tax", "label": "전자세금계산서 단말기", "w": 22, "x": 40, "y": 30}, {"h": 34, "id": "calendar", "label": "벽 달력과 거래처 메모", "w": 18, "x": 64, "y": 12}, {"h": 34, "id": "ev_cert_log", "label": "서연의 단말기 검사 화면", "w": 15, "x": 84, "y": 38}, {"flavor": "파쇄된 종이 조각뿐이에요. …잠깐, 아래쪽에 뭔가 딱딱한 게 있어요.", "h": 24, "id": "trash", "label": "쓰레기통", "w": 12, "x": 2, "y": 72}, {"flavor": "건너편 건물 CCTV가 이쪽을 보고 있어요. 누가 보고 있는 걸까요, 아니면 그냥 카메라인 걸까요.", "h": 26, "id": "window2", "label": "비 내리는 창가", "w": 14, "x": 84, "y": 6}]}, {"name": "환전·가상자산 세탁 창구", "short": "세탁 창구", "spots": [{"h": 40, "id": "wallet", "label": "금고 속 하드웨어 월렛", "w": 20, "x": 58, "y": 40}, {"h": 30, "id": "cctv", "label": "창구 CCTV 모니터", "w": 20, "x": 78, "y": 14}, {"h": 30, "id": "rate", "label": "환율 전광판", "w": 26, "x": 30, "y": 12}, {"h": 44, "id": "finale", "label": "자금 흐름 보드", "w": 26, "x": 4, "y": 34}, {"flavor": "유리에 지문이 하나도 없어요. 매일 닦는 게 아니라, 닦아낸 거예요.", "h": 36, "id": "counter", "label": "유리 칸막이 창구", "w": 28, "x": 34, "y": 48}]}], "title": "유령 결제망과 세탁 창구"};
@@ -1044,14 +1130,19 @@ $('btn-start').addEventListener('click',()=>{
 $('btn-continue').addEventListener('click',()=>startGame(false));
 
 document.addEventListener('visibilitychange',()=>{
+  if(window.__SZ_LOCKED__)return;
   if(document.hidden){state.playTimeSec=currentPlayTime();state.sessionStartedAt=null;saveState();}
   else if(state.started&&!state.cleared&&$('title-screen').classList.contains('hidden')&&!state.sessionStartedAt){state.sessionStartedAt=Date.now();saveState();}
 });
 window.addEventListener('beforeunload',()=>{
+  if(window.__SZ_LOCKED__)return;
   state.playTimeSec=currentPlayTime();state.sessionStartedAt=null;saveState();
 });
 
 /* ---------- init ---------- */
+if(window.__SZ_LOCKED__){
+  /* 이전 챕터 미완료: BGM·타이머·장면 렌더링·타이틀 스포일러 노출을 시작하지 않는다 */
+} else {
 $('title-bg').src=IMGS[0];
 $('title-kicker').textContent='CHAPTER '+CH.num+' · 9인의 기록';
 $('title-sub').textContent='제'+CH.num+'챕터 〈'+CH.title+'〉';
@@ -1061,6 +1152,7 @@ $('btn-audio').setAttribute('aria-pressed',String(state.muted));
 buildScenes();updateHUD();syncContinue();syncClearedBadge();
 say(state.lastDialogue||CH.opening,true);
 requestAnimationFrame(()=>recalcPan(false));
+}
 </script>
 </body>
 </html>

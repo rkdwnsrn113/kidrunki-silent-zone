@@ -134,6 +134,39 @@ input[type=range]{width:100%;accent-color:var(--amber);height:32px}
 </style>
 </head>
 <body>
+<!-- 🔒 챕터 순차 잠금 오버레이 (직전 챕터 미클리어 시에만 표시) -->
+<style id="sz-lock-style">
+#sz-lock{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;padding-left:calc(20px + env(safe-area-inset-left,0px));padding-right:calc(20px + env(safe-area-inset-right,0px));padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));background:#05070b;background-image:radial-gradient(ellipse at 50% 18%,#1b1407 0%,#0b0906 52%,#05070b 100%);color:#f3ead8;font-family:-apple-system,'Segoe UI','Malgun Gothic',sans-serif;text-align:center;overflow:auto;-webkit-user-select:none;user-select:none}
+#sz-lock *{box-sizing:border-box;margin:0;padding:0}
+#sz-lock .szl-card{width:100%;max-width:420px;margin:auto;padding:32px 24px 26px;border-radius:20px;background:linear-gradient(180deg,rgba(31,24,12,.96),rgba(13,11,8,.98));border:1px solid rgba(217,179,108,.38);box-shadow:0 24px 60px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,220,150,.08)}
+#sz-lock .szl-badge{display:flex;align-items:center;justify-content:center;width:64px;height:64px;margin:0 auto 14px;border-radius:50%;background:rgba(217,179,108,.12);border:1px solid rgba(217,179,108,.45);font-size:30px;line-height:1}
+#sz-lock .szl-kicker{margin:0 0 8px;font-size:.72rem;font-weight:800;letter-spacing:.24em;color:#d9b36c}
+#sz-lock .szl-title{margin:0 0 10px;font-size:1.28rem;font-weight:800;line-height:1.4;letter-spacing:-.02em;color:#fff7e6;word-break:keep-all}
+#sz-lock .szl-desc{margin:0 0 22px;font-size:.94rem;line-height:1.75;color:#cdbfa4;word-break:keep-all}
+#sz-lock .szl-desc b{color:#f5d9a3}
+#sz-lock .szl-btns{display:flex;flex-direction:column;gap:10px}
+#sz-lock .szl-prev,#sz-lock .szl-exit{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;padding:13px 18px;border-radius:12px;font:inherit;font-size:.98rem;font-weight:800;line-height:1.3;text-decoration:none;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+#sz-lock .szl-prev{background:#d9b36c;border:1px solid #e8c983;color:#1a1206 !important;box-shadow:0 8px 22px rgba(217,179,108,.28)}
+#sz-lock .szl-prev:hover,#sz-lock .szl-prev:focus-visible{background:#e8c983}
+#sz-lock .szl-exit{background:rgba(255,255,255,.04);border:1px solid rgba(217,179,108,.32);color:#e9dcc3}
+#sz-lock .szl-exit:hover,#sz-lock .szl-exit:focus-visible{background:rgba(217,179,108,.12);border-color:rgba(217,179,108,.6)}
+#sz-lock .szl-prev:focus-visible,#sz-lock .szl-exit:focus-visible{outline:2px dashed #f5d9a3;outline-offset:2px}
+#sz-lock .szl-note{margin:16px 0 0;font-size:.78rem;line-height:1.6;color:#8f826b}
+@media (max-width:360px){#sz-lock .szl-card{padding:26px 18px 22px}#sz-lock .szl-title{font-size:1.12rem}}
+</style>
+<div id="sz-lock" role="alertdialog" aria-modal="true" aria-labelledby="szl-title" aria-describedby="szl-desc">
+  <div class="szl-card">
+    <div class="szl-badge" aria-hidden="true">🔒</div>
+    <div class="szl-kicker">CHAPTER LOCKED</div>
+    <h1 class="szl-title" id="szl-title">🔒 이전 챕터를 먼저 완료해 주세요</h1>
+    <p class="szl-desc" id="szl-desc">제7챕터 〈<b>법무법인의 금고</b>〉을(를) 완료해야 제8챕터가 열립니다.</p>
+    <div class="szl-btns">
+      <a class="szl-prev" id="szl-prev" href="./silent_zone_ch07.html">▶ 제7챕터로 이동</a>
+      <button class="szl-exit" id="szl-exit" type="button">← 허브로 돌아가기</button>
+    </div>
+    <p class="szl-note">같은 브라우저에서 이전 챕터를 완료하면 이어서 열립니다.</p>
+  </div>
+</div>
 <div id="app">
   <div id="stage-viewport">
     <div id="stage-wrapper"></div>
@@ -248,6 +281,59 @@ input[type=range]{width:100%;accent-color:var(--amber);height:32px}
   </div>
 </div>
 
+<script id="sz-lock-guard">
+(function(){
+  /* 직전 챕터 클리어 키 확인 — 실제 저장 키: ch0N_cleared='true' / silentzone_cleared{ch0N:true} / silentzone_progress{ch0N_cleared:true} */
+  var PREV_KEY='ch07', THIS_NUM=8;
+  var unlocked=false;
+  try{
+    if(localStorage.getItem(PREV_KEY+'_cleared')==='true') unlocked=true;
+    else{
+      var map=JSON.parse(localStorage.getItem('silentzone_cleared')||'{}');
+      if(map&&map[PREV_KEY]===true) unlocked=true;
+      else{
+        var prog=JSON.parse(localStorage.getItem('silentzone_progress')||'{}');
+        if(prog&&prog[PREV_KEY+'_cleared']===true) unlocked=true;
+      }
+    }
+  }catch(e){}
+  var el=document.getElementById('sz-lock');
+  var st=document.getElementById('sz-lock-style');
+  if(unlocked){
+    if(el&&el.parentNode)el.parentNode.removeChild(el);
+    if(st&&st.parentNode)st.parentNode.removeChild(st);
+    window.__SZ_LOCKED__=false;
+    return;
+  }
+  window.__SZ_LOCKED__=true;
+  try{document.title='무음지대: 9인의 기록 — 🔒 이전 챕터를 먼저 완료해 주세요';}catch(e){}
+  /* 배경 게임 UI 비활성화(클릭·포커스·보조기술 차단). 오버레이와 스크립트/스타일만 남긴다. */
+  try{
+    var kids=document.body.children;
+    for(var i=0;i<kids.length;i++){
+      var k=kids[i];
+      if(k===el||k===st||k.tagName==='SCRIPT'||k.tagName==='STYLE') continue;
+      k.setAttribute('inert','');k.setAttribute('aria-hidden','true');
+    }
+  }catch(e){}
+  /* 배경 키 입력 차단(오버레이 내부 조작은 허용) */
+  function blockKey(e){
+    if(el&&el.contains(e.target)) return;
+    e.stopImmediatePropagation();e.preventDefault();
+  }
+  document.addEventListener('keydown',blockKey,true);
+  document.addEventListener('keyup',blockKey,true);
+  document.addEventListener('keypress',blockKey,true);
+  var exitBtn=document.getElementById('szl-exit');
+  if(exitBtn)exitBtn.addEventListener('click',function(){
+    if(window.parent!==window){
+      window.parent.postMessage({type:'escape_room_exit',series:'silentzone',chapter:THIS_NUM},'*');
+    }else{
+      window.location.href='https://kidrunki.com/games/silent-zone/';
+    }
+  });
+})();
+</script>
 <script>
 'use strict';
 const CH = {"ending": {"text": "9번째 자리는 비어 있던 게 아니었다.\n서도현을 위해 비워 둔 자리였다.\n\n한도윤은 끝내 모습을 드러내지 않았다.\n접근 카드로 문을 열어 주고도, 목소리와 화면만 남긴 채였다.\n체포할 몸이 없는 자리에서, 그는 제거가 아니라 영입을 말했다.\n\n“9인의 기록은 명단이 아니야. 초대장이지.”\n\n제안이 도착했다. 자기 이름이 찍힌 로그만 지워주겠다는.\n아카이브 정리가 끝나기 전, 두 사람은 원본을 안고 서버홀을 빠져나왔다.\n서연이 물었다. “선배, 지울 거예요?”\n대답은 송신소로 넘어간다.", "title": "초대장"}, "evidence": [{"id": "ninth_seat_log", "name": "9번째 자리 원본 로그", "requires": ["finale"], "say": "선배, 이 로그까지 공개해야 진짜 폭로예요. 챙겼어요.", "spot": "finale", "text": "마스터 키 사용 후 단말기를 한 번 더 검사하면, 주인공의 이름이 들어갈 자리로 설계됐다는 원본 로그가 나옵니다. 네트워크에서 분리된 오프라인 원본이라, 송신소까지 물리적으로 들고 가야 합니다. 모은 증거가 많을수록, 그리고 이 원본까지 있을수록 폭로의 무게가 달라집니다."}, {"id": "designer_note", "name": "한도윤의 설계 노트", "requires": ["power8"], "say": "설계 노트예요, 선배. 이 사람 논리가 일관돼서 더 무서워요.", "spot": "ev_note", "text": "D-09를 만든 이유가 적힌 노트입니다. “기록은 진실이 아니야. 기록은, 지울 수 있는 사람이 소유하는 거지.” 노트만 남기고 본인은 나타나지 않았습니다. 처음부터 대면이 아니라, 기록으로만 말할 생각이었다는 뜻입니다."}], "hook": "법무법인 금고에서 나온 한도윤의 봉투에는 초대장과 데이터 센터 접근 카드가 들어 있었다. 카드를 대자 서버홀 문이 열렸다. 막으려는 문이 아니라, 들어오라고 열어 둔 문이었다. 그러나 두 사람이 들어선 순간 아카이브의 실시간 정리가 시작됐다. 서도현의 수사 기록이 수년간 열람·조작돼 온 전모를, 지워지기 전에 건져내야 한다. 한도윤 본인은 어디에도 없다. 스피커와 모니터 너머의 목소리뿐이라, 지금 체포할 실체가 없다.", "key": "ch08", "num": 8, "opening": "선배, 금고 봉투 속 접근 카드가 정말로 문을 열었어요. 한도윤이 우릴 막은 게 아니라, 들여보낸 거예요. 영입 얘기를 하려면 선배가 여기까지 와야 했던 거겠죠. 그런데 우리가 들어선 순간부터 아카이브 정리가 시작됐어요. 진입이 삭제 방아쇠였던 거예요. 본인은 안 보여요. 목소리만 스피커로 흘러나와요. 체포할 몸이 없으니, 위치를 역추적하다 기록부터 잃지 말고 건지는 게 먼저예요. 7챕터 금고에서 가져온 마스터 키는 컨트롤 룸 단말기가 기다리고 있을 거예요. 선배 수사 기록이 수년간 열람된 흔적부터 잡아요. 늦으면 지워져요.", "puzzles": [{"adHint": "정답 힌트 — 이상 건: 22:38 열람 · 사유: (공란) · D-09 권한 / 23:05 열람 · 사유: (공란) · D-09 권한 / 03:17 열람 · 사유: (공란) · D-09 권한", "checkLabel": "조작 열람 확정", "desc": "두 사람이 서버홀에 들어선 순간부터 아카이브 정리가 시작됐습니다. 진입 자체가 삭제 방아쇠였습니다. 수년치 접근 로그에서 이상한 열람을 골라내세요. 서연의 기준: “정상 열람은 사유가 적혀 있어요. 사유가 비어 있는 열람을 의심하세요.”", "hints": ["기록마다 적힌 열람 사유란부터 살펴보세요. 정상적인 열람과 그렇지 않은 열람은 그 칸에서 갈립니다.", "사유가 비어 있는 기록만 따로 모아, 어떤 권한으로 열렸는지까지 함께 대조해 보세요.", "사유 칸이 비어 있으면서 수상한 권한이 겹치는 기록만 남기고, 나머지는 전부 내려놓으세요."], "id": "archive", "item": {"desc": "D-09 권한의 사유 없는 열람이 5년간 반복됐다.", "name": "접근 이력 분석"}, "kind": "main", "missedText": "사유 공란 열람이 남아 있어요.", "objective": "열람 사유가 없는 접근 기록을 골라내세요", "requires": [], "rows": [{"id": "a1", "text": "22:14 열람 · 사유: 사건 조회 · 서도현 기록"}, {"anomaly": true, "id": "a2", "text": "22:38 열람 · 사유: (공란) · D-09 권한"}, {"id": "a3", "text": "09:02 열람 · 사유: 정기 점검 · 시스템"}, {"anomaly": true, "id": "a4", "text": "23:05 열람 · 사유: (공란) · D-09 권한"}, {"id": "a5", "text": "14:30 열람 · 사유: 감사 대응 · 행정과"}, {"anomaly": true, "id": "a6", "text": "03:17 열람 · 사유: (공란) · D-09 권한"}, {"id": "a7", "text": "18:44 열람 · 사유: 사건 조회 · 강서연"}], "scene": 0, "solveSay": "선배 기록이 5년간 열람됐어요. 선배는 쫓으면서, 관찰당하고 있었어요.", "solveText": "서도현의 수사 기록은 5년간 D-09 권한으로 열람·조작돼 왔습니다. 그는 쫓는 자인 동시에, 관찰당하는 자였습니다.", "title": "접근 이력 아카이브 추적", "type": "filter", "wrongSay": "선배, 사유 공란에 D-09 권한. 그게 조작이에요.", "wrongText": "사유가 있는 열람은 정상이에요."}, {"adHint": "정답 힌트 — 랙 A 부하 27~33 / 랙 B 부하 27~33 / 랙 C 부하 27~33", "blockedSay": "선배, 아카이브부터예요. 기록이 지워지기 전에요.", "desc": "접근 카드는 서버홀까지만 열어 줬습니다. 컨트롤 룸 문은 랙 구역들의 부하 균형이 맞아야 열립니다. 한쪽으로 몰린 부하를 고르게 나눠야 한다는 것만은 분명합니다. 서연이 반대편 랙에서 계기판을 살피며 말합니다. “어느 한 구역만 뜨거워지면 안 돼요. 서로 비슷한 높이로 맞춰요.”", "hints": ["어느 한 구역에 부하가 몰리는 상태부터 풀어 보세요. 이 문은 총량보다 균형을 봅니다.", "세 구역의 막대 높이가 서로 비슷해지도록 조금씩 옮겨 보세요. 한 번에 크게 움직이면 반대쪽이 무너집니다.", "세 구역을 모두 중간 부근에서 서로 같은 높이로 나란히 세워 보세요."], "id": "power8", "item": {"desc": "랙 부하 총합을 맞춰 문을 열었다.", "name": "컨트롤 룸 개방"}, "kind": "main", "meterLabel": "세 구역 부하를 고르게 맞추세요.", "objective": "랙 부하를 배분해 컨트롤 룸 문을 여세요", "requires": ["archive"], "scene": 0, "sliders": [{"label": "랙 A 부하", "max": 33, "min": 27, "range": [0, 60], "start": 55, "unit": ""}, {"label": "랙 B 부하", "max": 33, "min": 27, "range": [0, 60], "start": 8, "unit": ""}, {"label": "랙 C 부하", "max": 33, "min": 27, "range": [0, 60], "start": 48, "unit": ""}], "solveSay": "문 열렸어요, 선배. 컨트롤 룸이에요.", "solveText": "컨트롤 룸 문이 열립니다. 과부하 구역이 꺼질 때마다 그 랙의 아카이브 목록이 떠서, 어디에 무엇이 있는지 지도가 완성됐습니다.", "title": "서버홀 전원 우회", "type": "sliders"}, {"adHint": "정답 힌트 — 순서: 은신처 (1챕터) → 물류 창고 (6챕터) → VIP 라운지 (5챕터) → 방송 송신소 근처", "answer": ["br1", "br2", "br5", "br9"], "cards": [{"id": "br1", "text": "은신처 (1챕터)"}, {"id": "br2", "text": "물류 창고 (6챕터)"}, {"id": "br5", "text": "VIP 라운지 (5챕터)"}, {"id": "br9", "text": "방송 송신소 근처"}], "desc": "BR 단말기 배치 지도를 재구성하세요. 카드마다 적힌 장소와 수사 기록의 흐름을 대조하면, 아직 가 보지 못한 마지막 단말기의 위치가 드러납니다.", "hints": ["카드에 적힌 장소들이 수사의 어느 시점에 등장했는지 떠올려 보세요.", "단말기 번호와 카드의 챕터 표기가 서로 맞물리는지 대조해 보세요.", "번호가 작은 단말기부터 차례로 놓고, 아직 가 보지 못한 장소는 가장 뒤에 남겨 두세요."], "id": "br_map", "item": {"desc": "BR-09는 방송 송신소 근처에 있다.", "name": "BR 단말기 지도"}, "kind": "sub", "objective": "BR 단말기를 챕터 순서대로 배치하세요", "requires": [], "scene": 0, "slots": ["BR-01", "BR-02", "BR-05", "BR-09"], "solveSay": "BR-09가 송신소 근처예요, 선배. 마지막 장소가 정해졌네요.", "solveText": "BR-09의 위치는 방송 송신소 근처입니다. 마지막 무대는 처음부터 정해져 있었습니다.", "title": "BR 단말기 계보", "type": "order", "wrongSay": "선배, 단말기 번호와 수사 순서를 겹쳐 보세요.", "wrongText": "단말기 번호 순서를 보세요. BR-09가 마지막입니다."}, {"adHint": "정답 힌트 — 법무 · 법률 방어 ↔ 법률 자문 계약서 / 통신 · 기록 삭제 ↔ 통신 기록 삭제 의뢰서 / 플랫폼 · 게시물 제거 ↔ 게시물 삭제 정책 문서 / 정치 · 인사 개입 ↔ 인사 발령 개입 메모", "blockedSay": "선배, 컨트롤 룸 문부터 열어야 보드를 쓸 수 있어요.", "desc": "앞서 모은 이니셜과 실명, 수임료 원장을 한 보드에 올렸습니다. 남은 네 명의 역할과 기록을 짝지으세요. 각 기록이 무엇을 지우거나 바꾸려 했는지가, 그 일을 맡은 사람의 담당 분야를 가리킵니다.", "hints": ["왼쪽 역할 설명에서 각자가 맡은 분야의 핵심 단어를 먼저 표시해 두세요.", "오른쪽 기록이 어떤 종류의 기록을 건드렸는지 읽어 보세요. 지우려 한 대상이 곧 담당 분야입니다.", "기록 제목의 핵심 명사와 역할의 담당 분야가 같은 말을 가리키는 것끼리 이어 보세요."], "id": "decode", "item": {"desc": "8인 실명 확정. 9번째 자리는 서도현의 직위 코드.", "name": "9인 명단 (실명 완성)"}, "kind": "main", "left": [{"id": "d1", "match": "e2", "okText": "법무 담당 실명이 확정됩니다.", "text": "법무 · 법률 방어"}, {"id": "d2", "match": "e4", "okText": "통신 담당 실명이 확정됩니다.", "text": "통신 · 기록 삭제"}, {"id": "d3", "match": "e1", "okText": "플랫폼 담당 실명이 확정됩니다.", "text": "플랫폼 · 게시물 제거"}, {"id": "d4", "match": "e3", "okText": "정치 담당 실명이 확정됩니다.", "text": "정치 · 인사 개입"}], "leftLabel": "남은 역할", "objective": "이니셜과 기록을 대조해 나머지 4인을 확정하세요", "requires": ["power8"], "right": [{"id": "e1", "text": "게시물 삭제 정책 문서"}, {"id": "e2", "text": "법률 자문 계약서"}, {"id": "e3", "text": "인사 발령 개입 메모"}, {"id": "e4", "text": "통신 기록 삭제 의뢰서"}], "rightLabel": "기록", "scene": 1, "solveSay": "8인 전원 실명 확정이에요, 선배. 남은 건 아홉 번째 자리예요.", "solveText": "나머지 네 명의 실명이 확정됐습니다. 8인의 명단이 완성됐습니다. 남은 것은 아홉 번째 자리뿐입니다.", "title": "명단 복호화 보드", "type": "match", "wrongSay": "선배, 지우려는 기록의 종류가 역할이에요.", "wrongText": "기록 내용이 역할과 맞지 않아요. 알리바이 기록이 뜨며 후보가 지워집니다."}, {"adHint": "정답 힌트 — 노이즈 제거 강도 44~56 / 재생 속도 94~106%", "blockedSay": "선배, 컨트롤 룸에 들어가야 편집기를 쓸 수 있어요.", "desc": "한도윤은 이 방에 없습니다. 남은 것은 뭉개진 음성 파일뿐입니다. 노이즈 제거 강도와 재생 속도를 조절하세요. 서연이 안내합니다. “너무 세게 지우면 목소리까지 지워져요. 속도는 원래 말하던 호흡에 가깝게요.”", "hints": ["두 조절 장치는 역할이 다릅니다. 하나는 잡음을 걷어내고, 하나는 말의 속도를 되돌립니다.", "잡음 제거는 과하지 않게, 재생 속도는 사람이 자연스럽게 말하는 호흡에 가깝게 맞춰 보세요.", "잡음 제거는 조절 범위의 한가운데 부근에, 속도는 평소 재생의 기준점 부근에 두어 보세요."], "id": "voice8", "item": {"desc": "“기록은, 지울 수 있는 사람이 소유하는 거지.”", "name": "한도윤 음성 기록"}, "kind": "sub", "meterLabel": "목소리가 뭉개지지 않는 중간 지점을 찾으세요.", "objective": "파형 편집으로 뭉개진 음성을 복원하세요", "requires": ["power8"], "scene": 1, "sliders": [{"label": "노이즈 제거 강도", "max": 56, "min": 44, "range": [0, 100], "start": 15, "unit": ""}, {"label": "재생 속도", "max": 106, "min": 94, "range": [50, 150], "start": 130, "unit": "%"}], "solveSay": "선배… 이게 한도윤 목소리예요. 소리치지 않네요. 그래서 더 무서워요.", "solveText": "한도윤의 목소리가 처음 들립니다. 차갑고 일관된 목소리였습니다. “기록은 진실이 아니야. 기록은, 지울 수 있는 사람이 소유하는 거지.”", "title": "컨트롤 룸 음성 기록", "type": "sliders"}, {"adHint": "정답 힌트 — 어느 선택이든 진행됩니다. 최종 판단은 송출 순간에 하세요.", "blockedSay": "선배, 아카이브·전원·복호화가 모여야 마스터 키를 쓸 수 있어요.", "choices": [{"desc": "제안을 거절하고, 송신소에서 전량 송출을 준비한다.", "feedback": "서연이 조용히 고개를 끄덕입니다.", "id": "keep", "say": "선배, 그 대답이면 됐어요. 송신소로 가요.", "title": "기록을 지우지 않는다"}, {"desc": "제안을 보류하고, 송신소에서 결정한다.", "feedback": "서연이 묻습니다. “선배, 지울 거예요?” 대답은 송신소로 넘어갑니다.", "id": "hesitate", "say": "선배, 지울 거예요? …대답은 송신소에서 해요.", "title": "대답을 미룬다"}], "desc": "7챕터 금고에서 가져온 마스터 키를 꽂자 명단 원본이 열립니다. 9번째 자리는 서도현을 위해 비워 둔 포섭 자리였습니다. 한도윤은 그를 제거하려 한 적이 없습니다. 영입하려 했습니다. 목소리는 여전히 스피커 너머에서만 들립니다. “9인의 기록은 명단이 아니야. 초대장이지.” 이어 제안이 도착합니다. 자기 이름이 찍힌 로그만 지워주겠다는 제안입니다. 지금 대답할 필요는 없습니다. 기록을 어떻게 할지, 마음속으로 정해두세요.", "hints": ["어느 쪽을 골라도 이야기는 다음 챕터로 이어집니다. 지금은 마음의 방향을 정하는 선택입니다.", "최종 결정은 송신소에서 송출 범위를 정할 때 내려집니다.", "자기 이름을 지우는 제안을 받아들일 수 있는지, 스스로에게 물어보고 골라 보세요."], "id": "finale", "item": {"desc": "9인 명단 원본과 삭제 로그 전체를 여는 키.", "name": "증거 원본 마스터 키"}, "kind": "finale", "objective": "마스터 키를 사용해 명단 원본을 여세요", "requires": ["archive", "power8", "decode"], "scene": 1, "solveSay": "마스터 키 확보했어요, 선배. 이제 송신소만 남았어요.", "solveText": "마스터 키를 확보했습니다. 증거 원본 전체가 손에 들어왔습니다. 남은 것은 송출뿐입니다.", "title": "9번째 자리와 제안", "type": "choice"}], "scenes": [{"name": "데이터 센터 서버홀", "short": "서버홀", "spots": [{"h": 46, "id": "archive", "label": "접근 이력 아카이브 단말기", "w": 28, "x": 6, "y": 34}, {"h": 50, "id": "power8", "label": "서버 랙 전원 우회반", "w": 28, "x": 40, "y": 28}, {"h": 44, "id": "br_map", "label": "BR 단말기 배치 지도", "w": 24, "x": 72, "y": 30}, {"flavor": "냉각 팬 소리만 들려요. 기록이 쌓이는 곳은 이렇게 차갑네요.", "h": 20, "id": "aisle", "label": "서버 랙 통로", "w": 36, "x": 34, "y": 76}]}, {"name": "중앙 컨트롤 룸", "short": "컨트롤 룸", "spots": [{"h": 46, "id": "decode", "label": "명단 복호화 보드", "w": 34, "x": 24, "y": 26}, {"h": 38, "id": "voice8", "label": "음성 기록 편집기", "w": 22, "x": 62, "y": 40}, {"h": 48, "id": "finale", "label": "마스터 키 단말기", "w": 15, "x": 84, "y": 34}, {"h": 40, "id": "ev_note", "label": "설계 노트 보관함", "w": 20, "x": 2, "y": 44}, {"flavor": "지도 위에 BR 단말기 위치가 점으로 찍혀 있어요. 아홉 개예요.", "h": 24, "id": "screens", "label": "모니터 벽", "w": 60, "x": 20, "y": 6}]}], "title": "설계자의 컨트롤 룸"};
@@ -1044,14 +1130,19 @@ $('btn-start').addEventListener('click',()=>{
 $('btn-continue').addEventListener('click',()=>startGame(false));
 
 document.addEventListener('visibilitychange',()=>{
+  if(window.__SZ_LOCKED__)return;
   if(document.hidden){state.playTimeSec=currentPlayTime();state.sessionStartedAt=null;saveState();}
   else if(state.started&&!state.cleared&&$('title-screen').classList.contains('hidden')&&!state.sessionStartedAt){state.sessionStartedAt=Date.now();saveState();}
 });
 window.addEventListener('beforeunload',()=>{
+  if(window.__SZ_LOCKED__)return;
   state.playTimeSec=currentPlayTime();state.sessionStartedAt=null;saveState();
 });
 
 /* ---------- init ---------- */
+if(window.__SZ_LOCKED__){
+  /* 이전 챕터 미완료: BGM·타이머·장면 렌더링·타이틀 스포일러 노출을 시작하지 않는다 */
+} else {
 $('title-bg').src=IMGS[0];
 $('title-kicker').textContent='CHAPTER '+CH.num+' · 9인의 기록';
 $('title-sub').textContent='제'+CH.num+'챕터 〈'+CH.title+'〉';
@@ -1061,6 +1152,7 @@ $('btn-audio').setAttribute('aria-pressed',String(state.muted));
 buildScenes();updateHUD();syncContinue();syncClearedBadge();
 say(state.lastDialogue||CH.opening,true);
 requestAnimationFrame(()=>recalcPan(false));
+}
 </script>
 </body>
 </html>

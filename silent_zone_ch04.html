@@ -134,6 +134,39 @@ input[type=range]{width:100%;accent-color:var(--amber);height:32px}
 </style>
 </head>
 <body>
+<!-- 🔒 챕터 순차 잠금 오버레이 (직전 챕터 미클리어 시에만 표시) -->
+<style id="sz-lock-style">
+#sz-lock{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;padding-left:calc(20px + env(safe-area-inset-left,0px));padding-right:calc(20px + env(safe-area-inset-right,0px));padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));background:#05070b;background-image:radial-gradient(ellipse at 50% 18%,#1b1407 0%,#0b0906 52%,#05070b 100%);color:#f3ead8;font-family:-apple-system,'Segoe UI','Malgun Gothic',sans-serif;text-align:center;overflow:auto;-webkit-user-select:none;user-select:none}
+#sz-lock *{box-sizing:border-box;margin:0;padding:0}
+#sz-lock .szl-card{width:100%;max-width:420px;margin:auto;padding:32px 24px 26px;border-radius:20px;background:linear-gradient(180deg,rgba(31,24,12,.96),rgba(13,11,8,.98));border:1px solid rgba(217,179,108,.38);box-shadow:0 24px 60px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,220,150,.08)}
+#sz-lock .szl-badge{display:flex;align-items:center;justify-content:center;width:64px;height:64px;margin:0 auto 14px;border-radius:50%;background:rgba(217,179,108,.12);border:1px solid rgba(217,179,108,.45);font-size:30px;line-height:1}
+#sz-lock .szl-kicker{margin:0 0 8px;font-size:.72rem;font-weight:800;letter-spacing:.24em;color:#d9b36c}
+#sz-lock .szl-title{margin:0 0 10px;font-size:1.28rem;font-weight:800;line-height:1.4;letter-spacing:-.02em;color:#fff7e6;word-break:keep-all}
+#sz-lock .szl-desc{margin:0 0 22px;font-size:.94rem;line-height:1.75;color:#cdbfa4;word-break:keep-all}
+#sz-lock .szl-desc b{color:#f5d9a3}
+#sz-lock .szl-btns{display:flex;flex-direction:column;gap:10px}
+#sz-lock .szl-prev,#sz-lock .szl-exit{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;padding:13px 18px;border-radius:12px;font:inherit;font-size:.98rem;font-weight:800;line-height:1.3;text-decoration:none;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+#sz-lock .szl-prev{background:#d9b36c;border:1px solid #e8c983;color:#1a1206 !important;box-shadow:0 8px 22px rgba(217,179,108,.28)}
+#sz-lock .szl-prev:hover,#sz-lock .szl-prev:focus-visible{background:#e8c983}
+#sz-lock .szl-exit{background:rgba(255,255,255,.04);border:1px solid rgba(217,179,108,.32);color:#e9dcc3}
+#sz-lock .szl-exit:hover,#sz-lock .szl-exit:focus-visible{background:rgba(217,179,108,.12);border-color:rgba(217,179,108,.6)}
+#sz-lock .szl-prev:focus-visible,#sz-lock .szl-exit:focus-visible{outline:2px dashed #f5d9a3;outline-offset:2px}
+#sz-lock .szl-note{margin:16px 0 0;font-size:.78rem;line-height:1.6;color:#8f826b}
+@media (max-width:360px){#sz-lock .szl-card{padding:26px 18px 22px}#sz-lock .szl-title{font-size:1.12rem}}
+</style>
+<div id="sz-lock" role="alertdialog" aria-modal="true" aria-labelledby="szl-title" aria-describedby="szl-desc">
+  <div class="szl-card">
+    <div class="szl-badge" aria-hidden="true">🔒</div>
+    <div class="szl-kicker">CHAPTER LOCKED</div>
+    <h1 class="szl-title" id="szl-title">🔒 이전 챕터를 먼저 완료해 주세요</h1>
+    <p class="szl-desc" id="szl-desc">제3챕터 〈<b>가짜 알리바이의 밀실</b>〉을(를) 완료해야 제4챕터가 열립니다.</p>
+    <div class="szl-btns">
+      <a class="szl-prev" id="szl-prev" href="./silent_zone_ch03.html">▶ 제3챕터로 이동</a>
+      <button class="szl-exit" id="szl-exit" type="button">← 허브로 돌아가기</button>
+    </div>
+    <p class="szl-note">같은 브라우저에서 이전 챕터를 완료하면 이어서 열립니다.</p>
+  </div>
+</div>
 <div id="app">
   <div id="stage-viewport">
     <div id="stage-wrapper"></div>
@@ -248,6 +281,59 @@ input[type=range]{width:100%;accent-color:var(--amber);height:32px}
   </div>
 </div>
 
+<script id="sz-lock-guard">
+(function(){
+  /* 직전 챕터 클리어 키 확인 — 실제 저장 키: ch0N_cleared='true' / silentzone_cleared{ch0N:true} / silentzone_progress{ch0N_cleared:true} */
+  var PREV_KEY='ch03', THIS_NUM=4;
+  var unlocked=false;
+  try{
+    if(localStorage.getItem(PREV_KEY+'_cleared')==='true') unlocked=true;
+    else{
+      var map=JSON.parse(localStorage.getItem('silentzone_cleared')||'{}');
+      if(map&&map[PREV_KEY]===true) unlocked=true;
+      else{
+        var prog=JSON.parse(localStorage.getItem('silentzone_progress')||'{}');
+        if(prog&&prog[PREV_KEY+'_cleared']===true) unlocked=true;
+      }
+    }
+  }catch(e){}
+  var el=document.getElementById('sz-lock');
+  var st=document.getElementById('sz-lock-style');
+  if(unlocked){
+    if(el&&el.parentNode)el.parentNode.removeChild(el);
+    if(st&&st.parentNode)st.parentNode.removeChild(st);
+    window.__SZ_LOCKED__=false;
+    return;
+  }
+  window.__SZ_LOCKED__=true;
+  try{document.title='무음지대: 9인의 기록 — 🔒 이전 챕터를 먼저 완료해 주세요';}catch(e){}
+  /* 배경 게임 UI 비활성화(클릭·포커스·보조기술 차단). 오버레이와 스크립트/스타일만 남긴다. */
+  try{
+    var kids=document.body.children;
+    for(var i=0;i<kids.length;i++){
+      var k=kids[i];
+      if(k===el||k===st||k.tagName==='SCRIPT'||k.tagName==='STYLE') continue;
+      k.setAttribute('inert','');k.setAttribute('aria-hidden','true');
+    }
+  }catch(e){}
+  /* 배경 키 입력 차단(오버레이 내부 조작은 허용) */
+  function blockKey(e){
+    if(el&&el.contains(e.target)) return;
+    e.stopImmediatePropagation();e.preventDefault();
+  }
+  document.addEventListener('keydown',blockKey,true);
+  document.addEventListener('keyup',blockKey,true);
+  document.addEventListener('keypress',blockKey,true);
+  var exitBtn=document.getElementById('szl-exit');
+  if(exitBtn)exitBtn.addEventListener('click',function(){
+    if(window.parent!==window){
+      window.parent.postMessage({type:'escape_room_exit',series:'silentzone',chapter:THIS_NUM},'*');
+    }else{
+      window.location.href='https://kidrunki.com/games/silent-zone/';
+    }
+  });
+})();
+</script>
 <script>
 'use strict';
 const CH = {"ending": {"text": "D-09는 개인의 코드가 아니었다.\n보안 체계 깊숙이 심어진 마스터 우회 권한이었다.\n\n그래서 D-09로 찍힌 로그만으로는 서연이 직접 지웠다고 볼 수 없게 됐다. 그녀를 향한 의심의 근거는 무너졌다.\n그러나 우회 권한을 심어 두고 쓸 수 있는 내부자가 있다는 사실까지 사라진 건 아니었다.\n\n복원된 일지의 마지막 줄.\n5년 전 그날, 야간 당직자는 윤태석이었다.\n그것만으로 그를 단정할 수는 없었다. 아직은.", "title": "그날의 당직자"}, "evidence": [{"id": "yoon_notebook", "name": "윤태석의 옛 수사 수첩 사본", "requires": ["journal"], "say": "선배, 이 메모… 윤태석 선배 글씨예요. '기록은 팀을 지킨다'래요.", "spot": "ev_notebook", "text": "당직실 서랍에서 5년 전 사건 날짜에 적힌 메모가 나옵니다. “기록은 팀을 지킨다.” 윤태석의 글씨입니다."}, {"id": "spare_card_ledger", "name": "예비 카드 발급 대장 원본", "requires": ["cardreader"], "say": "대장 원본 확보했어요, 선배. 이 카드는 어딘가에서 또 쓰일 거예요.", "spot": "cardreader", "text": "발급 대장 원본을 확보했습니다. 사유가 비어 있는 카드가 어디에 쓰였는지는 아직 확인되지 않았습니다."}], "hook": "절차대로 보관실에 등록된 SSD 복사본만 사라지고, 오프라인에 둔 원본은 무사했다. 팀장 승인 내부 감사로 열린 보관실·당직 기록은 서로 다른 밤을 말하고 있다.", "key": "ch04", "num": 4, "opening": "선배, 보관실에 등록해 둔 SSD 복사본이 사라졌어요. 1챕터에서 확보한 SSD는 제가 절차대로 복사해 어제 저녁 보관실 선반에 등록했고, 원본은 선배가 네트워크와 분리해 따로 보관 중이라 무사해요. 사라진 건 복사본뿐인데, 출입 기록은 너무 깨끗해요.\n보관실은 우리 팀원만 카드로 들어갈 수 있어요. 복사본 실종을 확인하자마자 팀장님이 내부 감사를 승인해서, 오늘 밤 기록이 덮어써지기 전에 저희가 보관실과 당직실 기록을 열람할 수 있어요. 윤태석 선배도 증거관리 담당이라 감사에 협조 중이에요. 무게 센서 로그부터 봐요.", "puzzles": [{"adHint": "정답 힌트 — 이상 건: 22:03 무게 -0.2kg · 카드 기록 없음 / 23:17 무게 -0.2kg · 카드 기록 없음 / 00:22 무게 -0.2kg · 카드 기록 없음", "checkLabel": "이상 구간 확정", "desc": "보관실 선반 무게 센서 로그와 출입 카드 기록을 한 줄씩 겹쳐 보세요. 정상적인 반출·반입에는 카드 기록이 함께 남습니다. 무게는 변했는데 카드 기록이 비어 있는 줄이 있다면, 물건이 아니라 기록이 손대졌다는 뜻입니다. 그런 줄을 모두 골라내세요.", "hints": ["선반 무게 센서 로그의 각 줄에서 무게 변화와 카드 기록란을 함께 보세요.", "무게가 늘었는지 줄었는지보다, 그 변화에 대응하는 카드 기록이 있는지를 기준으로 나눠 보세요.", "카드 기록이 비어 있는데 무게만 움직인 줄만 남기고, 나머지는 모두 제외하세요."], "id": "weight", "item": {"desc": "카드 기록 없이 0.2kg씩 세 번 감소. 기록 조작의 흔적.", "name": "무게 센서 이상 구간"}, "kind": "main", "missedText": "카드 기록 없는 구간이 아직 남아 있어요.", "objective": "출입 기록 없이 무게만 줄어든 구간을 찾으세요", "requires": [], "rows": [{"id": "w1", "text": "21:10 무게 -0.4kg · 카드 기록: 윤태석 반출"}, {"anomaly": true, "id": "w2", "text": "22:03 무게 -0.2kg · 카드 기록 없음"}, {"id": "w3", "text": "22:40 무게 +1.1kg · 카드 기록: 서연 반입"}, {"anomaly": true, "id": "w4", "text": "23:17 무게 -0.2kg · 카드 기록 없음"}, {"id": "w5", "text": "23:50 무게 -0.9kg · 카드 기록: 당직자 점검"}, {"anomaly": true, "id": "w6", "text": "00:22 무게 -0.2kg · 카드 기록 없음"}, {"id": "w7", "text": "01:05 무게 +0.3kg · 카드 기록: 윤태석 반입"}, {"id": "w8", "text": "02:30 무게 0.0kg · 카드 기록: 순찰 확인"}], "scene": 0, "solveSay": "선배, 세 번에 나눠 옮겼어요. 문을 연 게 아니라 기록을 고친 거예요.", "solveText": "카드 기록 없이 0.2kg씩 세 번. SSD 복사본은 한 번에 사라진 게 아니라, 세 번에 나눠 옮겨졌습니다. 침입자는 문을 연 사람이 아니라 기록을 고친 사람입니다.", "title": "보관실 무게 센서 로그", "type": "filter", "wrongSay": "선배, 기준은 카드 기록의 유무예요. 문을 연 사람이 아니라 기록을 고친 사람이에요.", "wrongText": "카드 기록이 있는 구간은 정상 반출이에요."}, {"adHint": "정답 힌트 — 온도 상승 시작 (분) 118~132분", "desc": "보관실 온도 기록계는 에어컨 가동이 시작된 21:12부터 지난 시간을 분 단위 눈금으로 남깁니다. 문이 열리면 바깥 공기가 들어와 온도가 오릅니다. 무게 로그의 이상 구간 가운데 당직 교대 직후의 구간과 온도 상승이 겹치는지, 기준 시각부터 그 구간까지 얼마나 지났는지를 역산해 다이얼을 맞추세요.", "hints": ["온도 기록계의 기준 시각과, 무게 로그에서 확인한 이상 구간의 시각을 나란히 놓고 보세요.", "두 시각 사이의 경과 시간을 분 단위로 바꿔 다이얼 눈금과 비교하세요.", "당직 교대 직후 이상 구간을 기준으로 삼아, 기준 시각에서 그때까지의 간격을 계산하세요."], "id": "temp", "item": {"desc": "문 개방과 무게 감소가 일치, 카드 기록만 삭제됐다.", "name": "온도-무게 대조"}, "kind": "sub", "meterLabel": "이상 구간과 겹치는 온도 상승 지점을 찾으세요.", "objective": "온도 변화로 문이 열려 있던 시간을 역산하세요", "requires": ["weight"], "scene": 0, "sliders": [{"label": "온도 상승 시작 (분)", "max": 132, "min": 118, "range": [0, 240], "start": 30, "unit": "분"}], "solveSay": "문은 열렸는데 기록만 없어요, 선배. 지워진 건 출입 기록이에요.", "solveText": "온도 상승 구간이 무게 이상 구간과 정확히 겹칩니다. 문은 실제로 열렸고, 카드 기록만 지워졌습니다.", "title": "보관실 온도 기록", "type": "sliders"}, {"adHint": "정답 힌트 — 이상 건: 예비카드 A-12 · 사유: (공란) · 승인: (공란) / 예비카드 A-15 · 사유: (공란) · 승인: 윤태석", "checkLabel": "이상 발급 확정", "desc": "내부 감사 권한으로 예비 카드 발급 대장을 열람합니다. 정상 발급에는 발급 사유와 승인자가 함께 적혀 있습니다. 대장의 각 줄에서 두 칸이 제대로 채워졌는지 확인하고, 절차를 거치지 않은 발급을 골라내세요.", "hints": ["예비 카드 발급 대장에서 사유란과 승인자란을 줄마다 확인하세요.", "정상 발급의 형식을 먼저 정한 뒤, 그 형식에서 벗어난 줄을 비교해 보세요.", "사유가 비어 있는 발급은 승인자가 적혀 있어도 정상 절차로 볼 수 없습니다."], "id": "cardreader", "item": {"desc": "사유 공란 카드 2장. 한 장은 윤태석 승인으로 기록됨.", "name": "예비 카드 발급 대장"}, "kind": "sub", "missedText": "사유가 비어 있는 발급이 남아 있어요.", "objective": "발급 사유가 비어 있는 카드를 찾으세요", "requires": [], "rows": [{"id": "c1", "text": "예비카드 A-11 · 사유: 야간 점검 · 승인: 팀장"}, {"anomaly": true, "id": "c2", "text": "예비카드 A-12 · 사유: (공란) · 승인: (공란)"}, {"id": "c3", "text": "예비카드 A-13 · 사유: 장비 교체 · 승인: 윤태석"}, {"id": "c4", "text": "예비카드 A-14 · 사유: 청소 용역 · 승인: 행정과"}, {"anomaly": true, "id": "c5", "text": "예비카드 A-15 · 사유: (공란) · 승인: 윤태석"}], "scene": 0, "solveSay": "윤태석 선배 승인으로 적혀 있는데, 본인은 기억이 없대요…", "solveText": "사유 공란 카드 두 장. 그중 한 장은 승인자가 윤태석으로 적혀 있습니다. 본인은 기억나지 않는다고 말합니다.", "title": "출입 카드 기록 대조", "type": "filter", "wrongSay": "선배, 사유 공란을 찾으세요.", "wrongText": "사유와 승인자가 있는 건 정상 발급이에요."}, {"adHint": "정답 힌트 — 교대표: 23시 당직 교대 완료 ↔ 야간 당직자 / 차량 출입: 23:10 입차, 23:40 출차 ↔ 윤태석 경위 (증거관리) / 식당 결제: 23:25, 1인분 ↔ 강서연 경장 / 휴가 신청서: 당일 연차 승인 ↔ 휴가 중 수사관", "blockedSay": "선배, 무게 로그부터예요. 이상 구간이 있어야 대조할 수 있어요.", "desc": "교대표, 휴가 신청서, 차량 출입, 구내식당 결제 기록을 인물과 짝지으세요. 윤태석 경위는 증거관리 담당이라 내부 감사에 협조하며 기록을 건네줍니다. 차량 출입증은 증거관리 담당 차량으로 등록돼 있고, 식당 결제 영수증에는 포렌식실 출입 배지 번호가 찍혀 있습니다.", "hints": ["당직 교대표와 휴가 신청서부터 보고, 그날 자리에 있었던 사람과 없었던 사람을 나눠 보세요.", "차량 출입증의 등록 정보와 결제 영수증의 배지 번호를 각 인물의 담당 업무와 비교하세요.", "확실히 맞는 기록부터 지워 나가면, 그날 당직이 아니었는데도 현장에 있었던 사람이 남습니다."], "id": "roster", "item": {"desc": "윤태석 차량 출입이 무게 이상 구간과 겹친다.", "name": "교대표 모순 분석"}, "kind": "main", "left": [{"id": "r1", "match": "p2", "okText": "교대 기록은 당직자 본인과 맞습니다.", "text": "교대표: 23시 당직 교대 완료"}, {"id": "r2", "match": "p1", "okText": "차량 기록의 주인이 확인됩니다.", "text": "차량 출입: 23:10 입차, 23:40 출차"}, {"id": "r3", "match": "p3", "okText": "결제 기록이 맞습니다.", "text": "식당 결제: 23:25, 1인분"}, {"id": "r4", "match": "p4", "okText": "연차자는 그날 없었습니다.", "text": "휴가 신청서: 당일 연차 승인"}], "leftLabel": "기록", "objective": "인물별 기록을 대조해 모순이 생기는 사람을 찾으세요", "requires": ["weight"], "right": [{"id": "p1", "text": "윤태석 경위 (증거관리)"}, {"id": "p2", "text": "야간 당직자"}, {"id": "p3", "text": "강서연 경장"}, {"id": "p4", "text": "휴가 중 수사관"}], "rightLabel": "인물", "scene": 1, "solveSay": "선배… 윤태석 선배 차량이 그 시간에 있었어요. 본인은 잠깐 들렀대요.", "solveText": "모순이 한 사람에게 모입니다. 윤태석은 그날 당직이 아니었는데, 차량은 23:10에 들어와 23:40에 나갔습니다. 무게가 줄어든 23:17과 겹칩니다. 본인은 “잠깐 들렀을 뿐”이라고 말합니다.", "title": "당직 교대표 모순 보드", "type": "match", "wrongSay": "선배, 맞는 사람부터 지워가세요. 남는 사람이 답이에요.", "wrongText": "그 인물은 다른 기록과 맞아요. 소거법으로 좁혀가세요."}, {"adHint": "정답 힌트 — 순서: “5년 전 그날, 야간 당직은…” → “D-09는 개인 코드가 아니라 보안 체계의 우회 권한…” → “삭제 승인 로그의 시간대는 조작됐다…” → “당직자 서명: 윤태석”", "answer": ["j1", "j2", "j3", "j4"], "blockedSay": "선배, 교대표 모순부터예요. 누가 그 밤에 있었는지 알아야 일지도 읽혀요.", "cards": [{"id": "j1", "text": "“5년 전 그날, 야간 당직은…”"}, {"id": "j2", "text": "“D-09는 개인 코드가 아니라 보안 체계의 우회 권한…”"}, {"id": "j3", "text": "“삭제 승인 로그의 시간대는 조작됐다…”"}, {"id": "j4", "text": "“당직자 서명: 윤태석”"}], "desc": "찢긴 야간 당직 일지 조각을 원래 문서의 흐름대로 배치하세요. 일지 양식은 표제란에서 시작해 본문과 경위란을 거쳐 서명란으로 끝나는 인쇄 구조이고, 조각마다 찢긴 가장자리의 결이 다릅니다. 각 조각이 양식의 어느 칸에 속하는지부터 가려 보세요.", "hints": ["찢긴 조각들의 문장이 문서의 어느 부분에 속하는지, 표제·본문·경위·서명 중 어디인지부터 보세요.", "조각의 내용이 앞 문장을 받아 이어지는지, 문장을 닫는 역할을 하는지를 비교하세요.", "문서를 여는 조각과 닫는 조각을 먼저 고정하고, 가운데 조각들은 설명이 사건 경위로 이어지는 흐름에 맞춰 보세요."], "id": "journal", "item": {"desc": "D-09는 마스터 우회 권한. 5년 전 당직자는 윤태석.", "name": "복원된 당직 일지"}, "kind": "main", "objective": "찢긴 당직 일지 조각을 순서대로 맞추세요", "requires": ["roster"], "scene": 1, "slots": ["첫 조각", "두 번째", "세 번째", "마지막 조각"], "solveSay": "선배… 5년 전 그날 당직자, 윤태석 선배였어요.", "solveText": "일지가 복원됩니다. D-09는 개인의 권한이 아니라 과거 보안 체계에 심어진 마스터 우회 권한이었습니다. 그리고 5년 전 그날, 야간 당직자는 윤태석이었습니다.", "title": "지워진 일지 복원", "type": "order", "wrongSay": "선배, 문장 흐름을 따라가 보세요. 날짜가 기준이에요.", "wrongText": "문장이 어긋나요. 날짜에서 시작해 서명으로 끝나는 흐름이에요."}, {"adHint": "정답 힌트 — 순서: 5년 전 그날, 당직자 윤태석 → 22:14 CCTV 속 제보자 → 22:38 D-09 토큰 발급 → 23:05 제보 패킷 수신 → 23:17 보관실 무게 감소", "answer": ["e5", "e1", "e2", "e3", "e4"], "blockedSay": "선배, 무게 로그·교대표·일지, 셋이 모여야 시간축이 완성돼요.", "cards": [{"id": "e1", "text": "22:14 CCTV 속 제보자"}, {"id": "e2", "text": "22:38 D-09 토큰 발급"}, {"id": "e3", "text": "23:05 제보 패킷 수신"}, {"id": "e4", "text": "23:17 보관실 무게 감소"}, {"id": "e5", "text": "5년 전 그날, 당직자 윤태석"}], "desc": "1챕터의 시각들과 오늘 밤 확인한 기록을 사건 시간축 보드에 올려놓으세요. 보드의 왼쪽이 더 오래된 과거입니다. 오래된 기록과 오늘 밤의 기록을 구분한 뒤, 각 카드에 적힌 시각을 따라 배치하면 D-09의 정체가 드러납니다.", "hints": ["시간축 보드와 각 카드에 적힌 날짜·시각 표기를 먼저 확인하세요.", "오래된 사건 기록과 오늘 밤의 기록을 나눈 뒤, 같은 밤의 카드끼리 시각 순으로 비교하세요.", "가장 오래된 기록을 맨 앞에 두고, 나머지는 시계가 흘러간 방향대로 이어 붙이세요."], "id": "finale", "item": {"desc": "D-09는 마스터 우회 권한. 내부 배신자 존재 확정.", "name": "D-09 분석 보고서"}, "kind": "finale", "objective": "시간축에 사건을 올려 D-09의 정체를 확정하세요", "requires": ["weight", "roster", "journal"], "scene": 1, "slots": ["가장 먼저", "두 번째", "세 번째", "네 번째", "가장 마지막"], "solveSay": "선배, 제 결백은 확정됐어요. 대신… 내부에 누군가 있어요. 그리고 윤태석 선배가 그날 당직이었어요.", "solveText": "시간축이 완성됩니다. D-09는 개인의 권한이 아니라, 과거 내부 보안 체계에 심어진 마스터 우회 권한이었습니다. 서연의 결백은 확정됐고, 팀 내부에 배신자가 있다는 확신이 남았습니다. 그리고 5년 전 그날의 당직자는 윤태석이었습니다.", "title": "D-09의 정체", "type": "order", "wrongSay": "선배, 5년 전 그날부터 시작해요.", "wrongText": "시간축이 어긋나요. 5년 전 기록이 모든 것의 시작이에요."}], "scenes": [{"name": "증거물 보관실", "short": "보관실", "spots": [{"h": 48, "id": "weight", "label": "선반 무게 센서 로그", "w": 34, "x": 4, "y": 24}, {"h": 34, "id": "temp", "label": "보관실 온도 기록계", "w": 18, "x": 42, "y": 18}, {"h": 42, "id": "cardreader", "label": "출입 카드 리더기", "w": 16, "x": 64, "y": 30}, {"flavor": "먼지 윤곽만 남아 있어요. 복사본이 있던 자리예요. 지워진 건 물건만이 아니네요.", "h": 40, "id": "shelf_gap", "label": "비어 있는 선반 자리", "w": 16, "x": 82, "y": 36}]}, {"name": "야간 당직실", "short": "당직실", "spots": [{"h": 42, "id": "roster", "label": "당직 교대표와 기록들", "w": 30, "x": 30, "y": 36}, {"h": 38, "id": "journal", "label": "찢긴 야간 당직 일지", "w": 24, "x": 62, "y": 42}, {"h": 48, "id": "finale", "label": "사건 시간축 보드", "w": 24, "x": 4, "y": 28}, {"h": 32, "id": "ev_notebook", "label": "당직실 서랍", "w": 13, "x": 86, "y": 56}, {"flavor": "내선 통화 기록이 남아 있어요. 1챕터 전화기 메타데이터와 겹쳐볼 수 있겠어요.", "h": 28, "id": "phone4", "label": "내선 전화 기록", "w": 18, "x": 48, "y": 64}]}], "title": "삭제된 야간 당직 일지"};
@@ -1044,14 +1130,19 @@ $('btn-start').addEventListener('click',()=>{
 $('btn-continue').addEventListener('click',()=>startGame(false));
 
 document.addEventListener('visibilitychange',()=>{
+  if(window.__SZ_LOCKED__)return;
   if(document.hidden){state.playTimeSec=currentPlayTime();state.sessionStartedAt=null;saveState();}
   else if(state.started&&!state.cleared&&$('title-screen').classList.contains('hidden')&&!state.sessionStartedAt){state.sessionStartedAt=Date.now();saveState();}
 });
 window.addEventListener('beforeunload',()=>{
+  if(window.__SZ_LOCKED__)return;
   state.playTimeSec=currentPlayTime();state.sessionStartedAt=null;saveState();
 });
 
 /* ---------- init ---------- */
+if(window.__SZ_LOCKED__){
+  /* 이전 챕터 미완료: BGM·타이머·장면 렌더링·타이틀 스포일러 노출을 시작하지 않는다 */
+} else {
 $('title-bg').src=IMGS[0];
 $('title-kicker').textContent='CHAPTER '+CH.num+' · 9인의 기록';
 $('title-sub').textContent='제'+CH.num+'챕터 〈'+CH.title+'〉';
@@ -1061,6 +1152,7 @@ $('btn-audio').setAttribute('aria-pressed',String(state.muted));
 buildScenes();updateHUD();syncContinue();syncClearedBadge();
 say(state.lastDialogue||CH.opening,true);
 requestAnimationFrame(()=>recalcPan(false));
+}
 </script>
 </body>
 </html>

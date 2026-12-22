@@ -134,6 +134,39 @@ input[type=range]{width:100%;accent-color:var(--amber);height:32px}
 </style>
 </head>
 <body>
+<!-- 🔒 챕터 순차 잠금 오버레이 (직전 챕터 미클리어 시에만 표시) -->
+<style id="sz-lock-style">
+#sz-lock{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;padding-left:calc(20px + env(safe-area-inset-left,0px));padding-right:calc(20px + env(safe-area-inset-right,0px));padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));background:#05070b;background-image:radial-gradient(ellipse at 50% 18%,#1b1407 0%,#0b0906 52%,#05070b 100%);color:#f3ead8;font-family:-apple-system,'Segoe UI','Malgun Gothic',sans-serif;text-align:center;overflow:auto;-webkit-user-select:none;user-select:none}
+#sz-lock *{box-sizing:border-box;margin:0;padding:0}
+#sz-lock .szl-card{width:100%;max-width:420px;margin:auto;padding:32px 24px 26px;border-radius:20px;background:linear-gradient(180deg,rgba(31,24,12,.96),rgba(13,11,8,.98));border:1px solid rgba(217,179,108,.38);box-shadow:0 24px 60px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,220,150,.08)}
+#sz-lock .szl-badge{display:flex;align-items:center;justify-content:center;width:64px;height:64px;margin:0 auto 14px;border-radius:50%;background:rgba(217,179,108,.12);border:1px solid rgba(217,179,108,.45);font-size:30px;line-height:1}
+#sz-lock .szl-kicker{margin:0 0 8px;font-size:.72rem;font-weight:800;letter-spacing:.24em;color:#d9b36c}
+#sz-lock .szl-title{margin:0 0 10px;font-size:1.28rem;font-weight:800;line-height:1.4;letter-spacing:-.02em;color:#fff7e6;word-break:keep-all}
+#sz-lock .szl-desc{margin:0 0 22px;font-size:.94rem;line-height:1.75;color:#cdbfa4;word-break:keep-all}
+#sz-lock .szl-desc b{color:#f5d9a3}
+#sz-lock .szl-btns{display:flex;flex-direction:column;gap:10px}
+#sz-lock .szl-prev,#sz-lock .szl-exit{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;padding:13px 18px;border-radius:12px;font:inherit;font-size:.98rem;font-weight:800;line-height:1.3;text-decoration:none;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+#sz-lock .szl-prev{background:#d9b36c;border:1px solid #e8c983;color:#1a1206 !important;box-shadow:0 8px 22px rgba(217,179,108,.28)}
+#sz-lock .szl-prev:hover,#sz-lock .szl-prev:focus-visible{background:#e8c983}
+#sz-lock .szl-exit{background:rgba(255,255,255,.04);border:1px solid rgba(217,179,108,.32);color:#e9dcc3}
+#sz-lock .szl-exit:hover,#sz-lock .szl-exit:focus-visible{background:rgba(217,179,108,.12);border-color:rgba(217,179,108,.6)}
+#sz-lock .szl-prev:focus-visible,#sz-lock .szl-exit:focus-visible{outline:2px dashed #f5d9a3;outline-offset:2px}
+#sz-lock .szl-note{margin:16px 0 0;font-size:.78rem;line-height:1.6;color:#8f826b}
+@media (max-width:360px){#sz-lock .szl-card{padding:26px 18px 22px}#sz-lock .szl-title{font-size:1.12rem}}
+</style>
+<div id="sz-lock" role="alertdialog" aria-modal="true" aria-labelledby="szl-title" aria-describedby="szl-desc">
+  <div class="szl-card">
+    <div class="szl-badge" aria-hidden="true">🔒</div>
+    <div class="szl-kicker">CHAPTER LOCKED</div>
+    <h1 class="szl-title" id="szl-title">🔒 이전 챕터를 먼저 완료해 주세요</h1>
+    <p class="szl-desc" id="szl-desc">제4챕터 〈<b>삭제된 야간 당직 일지</b>〉을(를) 완료해야 제5챕터가 열립니다.</p>
+    <div class="szl-btns">
+      <a class="szl-prev" id="szl-prev" href="./silent_zone_ch04.html">▶ 제4챕터로 이동</a>
+      <button class="szl-exit" id="szl-exit" type="button">← 허브로 돌아가기</button>
+    </div>
+    <p class="szl-note">같은 브라우저에서 이전 챕터를 완료하면 이어서 열립니다.</p>
+  </div>
+</div>
 <div id="app">
   <div id="stage-viewport">
     <div id="stage-wrapper"></div>
@@ -248,6 +281,59 @@ input[type=range]{width:100%;accent-color:var(--amber);height:32px}
   </div>
 </div>
 
+<script id="sz-lock-guard">
+(function(){
+  /* 직전 챕터 클리어 키 확인 — 실제 저장 키: ch0N_cleared='true' / silentzone_cleared{ch0N:true} / silentzone_progress{ch0N_cleared:true} */
+  var PREV_KEY='ch04', THIS_NUM=5;
+  var unlocked=false;
+  try{
+    if(localStorage.getItem(PREV_KEY+'_cleared')==='true') unlocked=true;
+    else{
+      var map=JSON.parse(localStorage.getItem('silentzone_cleared')||'{}');
+      if(map&&map[PREV_KEY]===true) unlocked=true;
+      else{
+        var prog=JSON.parse(localStorage.getItem('silentzone_progress')||'{}');
+        if(prog&&prog[PREV_KEY+'_cleared']===true) unlocked=true;
+      }
+    }
+  }catch(e){}
+  var el=document.getElementById('sz-lock');
+  var st=document.getElementById('sz-lock-style');
+  if(unlocked){
+    if(el&&el.parentNode)el.parentNode.removeChild(el);
+    if(st&&st.parentNode)st.parentNode.removeChild(st);
+    window.__SZ_LOCKED__=false;
+    return;
+  }
+  window.__SZ_LOCKED__=true;
+  try{document.title='무음지대: 9인의 기록 — 🔒 이전 챕터를 먼저 완료해 주세요';}catch(e){}
+  /* 배경 게임 UI 비활성화(클릭·포커스·보조기술 차단). 오버레이와 스크립트/스타일만 남긴다. */
+  try{
+    var kids=document.body.children;
+    for(var i=0;i<kids.length;i++){
+      var k=kids[i];
+      if(k===el||k===st||k.tagName==='SCRIPT'||k.tagName==='STYLE') continue;
+      k.setAttribute('inert','');k.setAttribute('aria-hidden','true');
+    }
+  }catch(e){}
+  /* 배경 키 입력 차단(오버레이 내부 조작은 허용) */
+  function blockKey(e){
+    if(el&&el.contains(e.target)) return;
+    e.stopImmediatePropagation();e.preventDefault();
+  }
+  document.addEventListener('keydown',blockKey,true);
+  document.addEventListener('keyup',blockKey,true);
+  document.addEventListener('keypress',blockKey,true);
+  var exitBtn=document.getElementById('szl-exit');
+  if(exitBtn)exitBtn.addEventListener('click',function(){
+    if(window.parent!==window){
+      window.parent.postMessage({type:'escape_room_exit',series:'silentzone',chapter:THIS_NUM},'*');
+    }else{
+      window.location.href='https://kidrunki.com/games/silent-zone/';
+    }
+  });
+})();
+</script>
 <script>
 'use strict';
 const CH = {"ending": {"text": "명단 원장의 사본을 챙겨 라운지를 빠져나왔다.\n명단의 8인은 역할을 드러냈다.\n경찰, 검찰, 법무, 금융, 통신, 플랫폼, 언론, 정치.\n삭제 체인의 각 마디였다.\n\n아홉 번째 칸에는 이름이 없었다.\n직위 코드만 있었다. 서도현의 직위였다.\n\n그 순간, 서도현의 이름으로 삭제 승인 로그가 찍혔다. 실시간으로.\n누군가 지금, 그의 이름을 쓰고 있다.", "title": "아홉 번째 칸"}, "evidence": [{"id": "lounge_ledger", "name": "라운지 회원 출입 원장 사본", "requires": ["freq"], "say": "선배, 5년 전 그 날짜에 한도윤 이름이 처음 나와요.", "spot": "ev_ledger5", "text": "회원 출입 원장에서 5년 전 사건 날짜에 한도윤이라는 이름이 처음 등장합니다. 누구인지, 어떤 역할인지는 이 기록만으로는 알 수 없습니다."}, {"id": "ninth_nameplate", "name": "9번째 좌석의 명패", "requires": ["patrol"], "say": "…선배, 이 명패는 기록만 해둘게요. 아직은요.", "spot": "desk5", "text": "관리자 책상 서랍에서 이름 없이 직위 코드만 새겨진 명패가 나옵니다. 서도현의 직위와 같습니다. 서연은 아무 말도 하지 않습니다."}], "hook": "3챕터 접선 메모와 4챕터 기록이 가리킨 회원제 라운지는 삭제 의뢰 상담실이었다. 급습 대신 초대장으로 들어가 명단 원본을 확보해야 했다. 아홉 번째 칸에는 이름 없이 직위 코드만 있었다.", "key": "ch05", "num": 5, "opening": "선배, 3챕터 접선 메모와 4챕터 기록을 겹쳐서야 이 라운지를 찾았어요. 초대장은 3챕터에서 회수한 총책의 신분 서류 사이에 끼어 있었고, 동반 한 사람까지 들어갈 수 있어요. 선배는 삭제 의뢰인, 저는 동반자로 들어가요.\n지금 급습하면 명단 원본부터 원격으로 지워질 거예요. 목적은 체포가 아니라 원본 확보예요. 저는 홀에 남아 순찰 동선과 모니터를 보며 무전할게요. 여긴 접대 장소가 아니라 삭제 의뢰가 오가는 상담실이에요. 초대장부터 해독해요.", "puzzles": [{"adHint": "정답 힌트 — 문양 회전 각도 128~142°", "desc": "회수한 초대장의 문양과 좌석 배치도를 겹쳐 돌리세요. 처음에 문양의 구멍은 오른쪽을 향하고 있고, 배치도에서 비어 있는 좌석은 왼쪽 아래 대각선 방향에 있습니다. 문양을 시계 방향으로 돌려 구멍이 빈 좌석과 겹치는 지점에서 입장 코드가 드러납니다.", "hints": ["초대장 문양의 구멍이 처음 향한 방향과, 배치도에서 비어 있는 좌석의 위치를 확인하세요.", "구멍이 빈 좌석 방향까지 시계 방향으로 얼마나 돌아가야 하는지, 방향 사이의 간격을 가늠해 보세요.", "오른쪽에서 아래쪽을 지나 대각선 방향까지, 직각보다 조금 더 돌린 지점을 노려 보세요."], "id": "invite", "item": {"desc": "초대장 문양과 좌석 배치도를 겹쳐 도출.", "name": "라운지 입장 코드"}, "kind": "main", "meterLabel": "빈 좌석이 구멍과 겹치는 각도를 찾으세요.", "objective": "초대장 문양과 좌석 배치도를 겹쳐 입장 코드를 도출하세요", "requires": [], "scene": 0, "sliders": [{"label": "문양 회전 각도", "max": 142, "min": 128, "range": [0, 360], "start": 20, "unit": "°"}], "solveSay": "입장 코드예요, 선배. 회원 등급이 전부 역할 코드로 돼 있어요.", "solveText": "입장 코드가 도출됩니다. 틀린 각도에서는 다른 회원의 좌석 코드가 나왔고, 덕분에 회원 등급 체계가 역할 코드로 이뤄져 있음을 알게 됐습니다.", "title": "암호화 초대장 해독", "type": "sliders"}, {"adHint": "정답 힌트 — 표시가 초록 구간 중앙에 올 때 누르세요. 3번 성공하면 됩니다.", "blockedSay": "선배, 입장 코드부터예요. 문을 통과해야 홀에 들어갈 수 있어요.", "buttonLabel": "지금 이동", "desc": "직원 순찰 패턴을 관찰하세요. 서연은 동반자로 홀에 남아 순찰 동선과 천장 모니터를 보며 무전으로 타이밍을 알려줍니다. 직원이 등을 돌려 사각지대가 열리는 구간에 표시가 들어왔을 때 이동하세요. 패턴은 일정하게 반복됩니다.", "hints": ["홀 순찰 직원의 동선과 서연의 무전이 가리키는 사각지대를 먼저 관찰하세요.", "직원이 돌아서는 주기를 한 번 끝까지 보고, 등이 보이는 구간이 반복되는 위치를 비교하세요.", "표시가 초록 구간의 한가운데에 닿을 때 움직이면 가장 안전합니다. 서두르지 말고 다음 주기를 기다리세요."], "hitText": "사각지대를 통과했습니다.", "id": "patrol", "item": {"desc": "순찰 사각지대를 통과해 관리자 밀실에 도달.", "name": "밀실 위치"}, "kind": "main", "missText": "직원이 돌아봅니다. 서연이 무전으로 다음 주기를 알려줍니다.", "need": 3, "objective": "순찰 패턴을 보고 사각지대를 단계별로 이동하세요", "requires": ["invite"], "scene": 0, "solveSay": "밀실 앞이에요, 선배. 문은 주파수 톤으로 열리는 구조예요.", "solveText": "홀을 가로질러 밀실 앞에 도착했습니다. 일부러 걸렸다면 직원이 VIP 동선을 안내했을 것입니다. 어느 쪽이든, 밀실 위치는 확정됐습니다.", "speed": 34, "title": "순찰 타이밍 잠입", "trackLabel": "순찰 직원이 등을 돌리는 구간(초록)에서 이동 버튼을 누르세요. 세 구간을 통과해야 합니다.", "type": "timing", "wrongSay": "선배, 다음 주기를 노려요. 패턴은 일정해요.", "zone": [58, 78]}, {"adHint": "정답 힌트 — 코드 P-1 · 수사 관련 상담 ↔ 수사 무마 / 코드 L-2 · 소송 기록 상담 ↔ 법률 방어 / 코드 M-3 · 기사 삭제 상담 ↔ 언론 통제 / 코드 F-4 · 계좌 정리 상담 ↔ 자금 세탁", "desc": "좌석별 주문 전표에는 음료 이름 대신 코드와 상담 종류만 적혀 있습니다. 전표에 적힌 상담이 '무엇을 지우거나 막는 일'인지 읽고, 그 일이 맡는 역할과 짝지으세요. 밀실 금고 원장과 대조할 기초 자료입니다.", "hints": ["좌석별 주문 전표에서 코드 옆에 적힌 상담 종류를 먼저 읽어 보세요.", "각 상담이 지우려는 기록의 종류와, 역할 카드가 맡은 일을 서로 비교하세요.", "상담 내용이 가리키는 분야를 기준으로 삼으세요. 코드의 글자만 보고 짐작하면 헷갈릴 수 있습니다."], "id": "seats", "item": {"desc": "P 수사 무마, L 법률 방어, M 언론 통제, F 자금 세탁.", "name": "역할 코드표 (일부)"}, "kind": "sub", "left": [{"id": "s1", "match": "t1", "okText": "경찰 쪽 역할입니다.", "text": "코드 P-1 · 수사 관련 상담"}, {"id": "s2", "match": "t2", "okText": "법무 쪽 역할입니다.", "text": "코드 L-2 · 소송 기록 상담"}, {"id": "s3", "match": "t3", "okText": "언론 쪽 역할입니다.", "text": "코드 M-3 · 기사 삭제 상담"}, {"id": "s4", "match": "t4", "okText": "금융 쪽 역할입니다.", "text": "코드 F-4 · 계좌 정리 상담"}], "leftLabel": "주문 코드", "objective": "주문 내역과 역할 코드를 연결해 역할표를 완성하세요", "requires": ["invite"], "right": [{"id": "t3", "text": "언론 통제"}, {"id": "t1", "text": "수사 무마"}, {"id": "t4", "text": "자금 세탁"}, {"id": "t2", "text": "법률 방어"}], "rightLabel": "역할", "scene": 0, "solveSay": "상담 내용이 전부 삭제 의뢰예요, 선배. 메뉴판이 따로 있네요.", "solveText": "역할표의 절반이 완성됐습니다. 이 라운지의 상담은 전부 '무엇을 지울 것인가'로 이뤄져 있습니다.", "title": "좌석 배치도 대조", "type": "match", "wrongSay": "선배, 상담 내용을 보세요. 지울 기록의 종류가 역할이에요.", "wrongText": "상담 내용이 역할과 맞지 않아요. 코드 첫 글자도 힌트예요."}, {"adHint": "정답 힌트 — 기준 주파수 432~448Hz / 배음 주파수 872~888Hz", "blockedSay": "선배, 밀실 앞까지 가야 장치를 만질 수 있어요. 순찰부터예요.", "desc": "밀실 문은 특정 주파수 톤이 겹칠 때 열립니다. 홀 피아노의 조율 카드에는 기준음이 '라' 음으로 적혀 있고, 초대장의 음계에는 그 한 옥타브 위의 같은 음이 표시돼 있습니다. 조율 기준이 되는 라 음과 그 한 옥타브 위 음을 각각 다이얼로 재현하세요. 서연이 파형을 보며 안내합니다.", "hints": ["홀 피아노의 조율 카드와 초대장에 표시된 음계를 먼저 확인하세요.", "기준음과 그 한 옥타브 위 음 사이의 관계를 생각해, 두 다이얼의 간격을 맞춰 보세요.", "피아노 조율의 기준이 되는 라 음을 먼저 찾고, 다른 다이얼은 그 음의 한 옥타브 위에 맞추세요."], "id": "freq", "item": {"desc": "440Hz와 880Hz 파형을 겹쳐 밀실 문을 열었다.", "name": "밀실 개방"}, "kind": "main", "meterLabel": "기준음과 그 한 옥타브 위 음에 파형을 겹치세요.", "objective": "두 주파수 다이얼을 맞춰 밀실 문을 여세요", "requires": ["patrol"], "scene": 1, "sliders": [{"label": "기준 주파수", "max": 448, "min": 432, "range": [300, 600], "start": 340, "unit": "Hz"}, {"label": "배음 주파수", "max": 888, "min": 872, "range": [600, 1200], "start": 700, "unit": "Hz"}], "solveSay": "문이 열렸어요, 선배. 옆방에서 언론 얘기가 새어 나왔어요.", "solveText": "파형이 겹치는 순간 문이 열립니다. 가까운 주파수에서는 옆방 대화가 새어 들어와, 언론 통제를 맡은 인물의 존재를 엿들었습니다.", "title": "오디오 룸 주파수 맞추기", "type": "sliders"}, {"adHint": "정답 힌트 — 인감 테두리의 미세한 흠집 ↔ 2챕터 폐기 인감 실물 / 글자 획의 끊김 위치 ↔ 폐기 인감 등록 사진 / 인주 색의 농도 ↔ 라운지 상담 계약서", "blockedSay": "선배, 밀실 문부터 열어야 금고를 볼 수 있어요.", "desc": "금고 속 법인 인감의 인영을 기록과 대조하세요. 실물 인감에는 테두리의 상태가, 등록 사진에는 글자 획의 모양이, 상담 계약서에는 인주가 번진 정도가 가장 선명하게 남아 있습니다. 각 특징이 어느 기록에서 가장 또렷이 확인되는지 가려 보세요.", "hints": ["금고 인감의 인영에서 테두리, 글자 획, 인주 상태를 각각 따로 살펴보세요.", "각 특징이 실물·등록 사진·계약서 중 어디에서 가장 선명하게 드러나는지 비교하세요.", "특징마다 확인하기 가장 좋은 기록이 하나씩 있습니다. 또렷함의 정도를 기준으로 짝지으세요."], "id": "safe5", "item": {"desc": "금고 인감은 폐기된 법인 인감의 복제본.", "name": "인감 복제 확인"}, "kind": "sub", "left": [{"id": "i1", "match": "k2", "okText": "폐기된 인감과 같은 흠집입니다.", "text": "인감 테두리의 미세한 흠집"}, {"id": "i2", "match": "k1", "okText": "같은 위치에서 획이 끊깁니다.", "text": "글자 획의 끊김 위치"}, {"id": "i3", "match": "k3", "okText": "같은 인주를 씁니다.", "text": "인주 색의 농도"}], "leftLabel": "인영 특징", "objective": "금고 인감과 폐기된 인감을 대조하세요", "requires": ["freq"], "right": [{"id": "k1", "text": "폐기 인감 등록 사진"}, {"id": "k2", "text": "2챕터 폐기 인감 실물"}, {"id": "k3", "text": "라운지 상담 계약서"}], "rightLabel": "기록", "scene": 1, "solveSay": "말소된 법인이 여기서 살아 있었어요, 선배.", "solveText": "금고 인감은 2챕터에서 폐기된 인감의 복제본입니다. 말소된 법인이 이곳에서 계속 살아 있었습니다.", "title": "법인 인감 대조", "type": "match", "wrongSay": "선배, 인감의 흠집이 지문이에요.", "wrongText": "특징이 맞지 않아요. 흠집과 획 끊김을 보세요."}, {"adHint": "정답 힌트 — 순서: 경찰 · 수사 무마 → 검찰 · 기소 조절 → 법무 · 법률 방어 → 금융 · 자금 세탁 → 통신 · 기록 삭제 → 플랫폼 · 게시물 제거 → 언론 · 기사 통제 → 정치 · 인사 개입", "answer": ["n1", "n2", "n3", "n4", "n5", "n6", "n7", "n8"], "blockedSay": "선배, 초대장·잠입·주파수, 셋 다 지나야 명단에 닿아요.", "cards": [{"id": "n1", "text": "경찰 · 수사 무마"}, {"id": "n2", "text": "검찰 · 기소 조절"}, {"id": "n3", "text": "법무 · 법률 방어"}, {"id": "n4", "text": "금융 · 자금 세탁"}, {"id": "n5", "text": "통신 · 기록 삭제"}, {"id": "n6", "text": "플랫폼 · 게시물 제거"}, {"id": "n7", "text": "언론 · 기사 통제"}, {"id": "n8", "text": "정치 · 인사 개입"}], "desc": "금고에서 꺼낸 명단은 실명이 암호화된 이니셜뿐입니다. 원장 여백에는 삭제 체인의 흐름이 메모돼 있습니다. 사건은 수사 단계에서 시작해 법정을 거치고, 돈과 기록의 흔적을 지나 여론으로 번진 뒤 인사 문제로 끝납니다. 역할 카드를 이 흐름이 지나가는 순서대로 명단 칸에 배치하세요. 아홉 번째 칸은 비어 있습니다.", "hints": ["명단 원장 여백의 메모와 각 역할 카드가 맡은 일을 먼저 읽어 보세요.", "사건이 터진 뒤 처리 단계가 흘러가는 방향을 따라, 각 역할이 개입하는 시점을 비교하세요.", "수사에서 시작해 인사로 끝나는 흐름을 머릿속에 그리고, 그 길목마다 어떤 역할이 서 있는지 맞춰 보세요."], "id": "finale", "item": {"desc": "8인 역할 확정, 실명은 이니셜. 9번째 칸은 서도현의 직위 코드.", "name": "9인 명단 (역할 확정)"}, "kind": "finale", "objective": "역할 카드를 명단 칸에 배치해 8인의 역할을 확정하세요", "requires": ["invite", "patrol", "freq"], "scene": 1, "slots": ["1번 칸", "2번 칸", "3번 칸", "4번 칸", "5번 칸", "6번 칸", "7번 칸", "8번 칸"], "solveSay": "선배… 아홉 번째 칸 직위 코드, 선배 거예요. 그리고 지금, 선배 이름으로 삭제 로그가 찍히고 있어요.", "solveText": "8인의 역할이 확정됐습니다. 실명은 암호화된 이니셜뿐입니다. 그리고 아홉 번째 칸, 이름 없이 직위 코드만 있습니다. 서연이 그 코드를 읽고 조용해집니다. 그 직위는 서도현의 것입니다. 라운지를 빠져나오는 순간, 서도현의 이름으로 새로운 삭제 승인 로그가 실시간으로 찍힙니다.", "title": "9인 명단 확보", "type": "order", "wrongSay": "선배, 삭제 체인의 흐름을 떠올려 보세요.", "wrongText": "역할 순서가 어긋나요. 삭제 체인의 순서대로 생각하세요."}], "scenes": [{"name": "VIP 라운지 입구·홀", "short": "라운지 홀", "spots": [{"h": 44, "id": "invite", "label": "암호화 초대장과 좌석 배치도", "w": 26, "x": 6, "y": 30}, {"h": 44, "id": "patrol", "label": "홀 순찰 동선", "w": 28, "x": 38, "y": 36}, {"h": 44, "id": "piano", "label": "그랜드 피아노와 오디오 룸", "w": 26, "x": 68, "y": 28}, {"flavor": "주문 내역에 음료 이름 대신 코드가 적혀 있어요. 상담 메뉴판인 셈이죠.", "h": 28, "id": "seats", "label": "좌석별 주문 내역", "w": 30, "x": 30, "y": 66}]}, {"name": "관리자 밀실", "short": "밀실", "spots": [{"h": 46, "id": "freq", "label": "오디오 룸 주파수 장치", "w": 28, "x": 66, "y": 24}, {"h": 40, "id": "safe5", "label": "금고와 법인 인감", "w": 16, "x": 82, "y": 48}, {"h": 34, "id": "finale", "label": "9인 명단 원장", "w": 30, "x": 30, "y": 42}, {"h": 42, "id": "ev_ledger5", "label": "회원 출입 원장", "w": 22, "x": 4, "y": 40}, {"flavor": "책상 위에 상담 예약표가 있어요. 의뢰인 이름은 없고, 지울 기록의 종류만 적혀 있어요.", "h": 26, "id": "desk5", "label": "관리자 책상", "w": 34, "x": 36, "y": 68}]}], "title": "9인의 명단, VIP 라운지"};
@@ -1044,14 +1130,19 @@ $('btn-start').addEventListener('click',()=>{
 $('btn-continue').addEventListener('click',()=>startGame(false));
 
 document.addEventListener('visibilitychange',()=>{
+  if(window.__SZ_LOCKED__)return;
   if(document.hidden){state.playTimeSec=currentPlayTime();state.sessionStartedAt=null;saveState();}
   else if(state.started&&!state.cleared&&$('title-screen').classList.contains('hidden')&&!state.sessionStartedAt){state.sessionStartedAt=Date.now();saveState();}
 });
 window.addEventListener('beforeunload',()=>{
+  if(window.__SZ_LOCKED__)return;
   state.playTimeSec=currentPlayTime();state.sessionStartedAt=null;saveState();
 });
 
 /* ---------- init ---------- */
+if(window.__SZ_LOCKED__){
+  /* 이전 챕터 미완료: BGM·타이머·장면 렌더링·타이틀 스포일러 노출을 시작하지 않는다 */
+} else {
 $('title-bg').src=IMGS[0];
 $('title-kicker').textContent='CHAPTER '+CH.num+' · 9인의 기록';
 $('title-sub').textContent='제'+CH.num+'챕터 〈'+CH.title+'〉';
@@ -1061,6 +1152,7 @@ $('btn-audio').setAttribute('aria-pressed',String(state.muted));
 buildScenes();updateHUD();syncContinue();syncClearedBadge();
 say(state.lastDialogue||CH.opening,true);
 requestAnimationFrame(()=>recalcPan(false));
+}
 </script>
 </body>
 </html>

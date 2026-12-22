@@ -134,6 +134,39 @@ input[type=range]{width:100%;accent-color:var(--amber);height:32px}
 </style>
 </head>
 <body>
+<!-- 🔒 챕터 순차 잠금 오버레이 (직전 챕터 미클리어 시에만 표시) -->
+<style id="sz-lock-style">
+#sz-lock{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;padding-left:calc(20px + env(safe-area-inset-left,0px));padding-right:calc(20px + env(safe-area-inset-right,0px));padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));background:#05070b;background-image:radial-gradient(ellipse at 50% 18%,#1b1407 0%,#0b0906 52%,#05070b 100%);color:#f3ead8;font-family:-apple-system,'Segoe UI','Malgun Gothic',sans-serif;text-align:center;overflow:auto;-webkit-user-select:none;user-select:none}
+#sz-lock *{box-sizing:border-box;margin:0;padding:0}
+#sz-lock .szl-card{width:100%;max-width:420px;margin:auto;padding:32px 24px 26px;border-radius:20px;background:linear-gradient(180deg,rgba(31,24,12,.96),rgba(13,11,8,.98));border:1px solid rgba(217,179,108,.38);box-shadow:0 24px 60px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,220,150,.08)}
+#sz-lock .szl-badge{display:flex;align-items:center;justify-content:center;width:64px;height:64px;margin:0 auto 14px;border-radius:50%;background:rgba(217,179,108,.12);border:1px solid rgba(217,179,108,.45);font-size:30px;line-height:1}
+#sz-lock .szl-kicker{margin:0 0 8px;font-size:.72rem;font-weight:800;letter-spacing:.24em;color:#d9b36c}
+#sz-lock .szl-title{margin:0 0 10px;font-size:1.28rem;font-weight:800;line-height:1.4;letter-spacing:-.02em;color:#fff7e6;word-break:keep-all}
+#sz-lock .szl-desc{margin:0 0 22px;font-size:.94rem;line-height:1.75;color:#cdbfa4;word-break:keep-all}
+#sz-lock .szl-desc b{color:#f5d9a3}
+#sz-lock .szl-btns{display:flex;flex-direction:column;gap:10px}
+#sz-lock .szl-prev,#sz-lock .szl-exit{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;padding:13px 18px;border-radius:12px;font:inherit;font-size:.98rem;font-weight:800;line-height:1.3;text-decoration:none;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+#sz-lock .szl-prev{background:#d9b36c;border:1px solid #e8c983;color:#1a1206 !important;box-shadow:0 8px 22px rgba(217,179,108,.28)}
+#sz-lock .szl-prev:hover,#sz-lock .szl-prev:focus-visible{background:#e8c983}
+#sz-lock .szl-exit{background:rgba(255,255,255,.04);border:1px solid rgba(217,179,108,.32);color:#e9dcc3}
+#sz-lock .szl-exit:hover,#sz-lock .szl-exit:focus-visible{background:rgba(217,179,108,.12);border-color:rgba(217,179,108,.6)}
+#sz-lock .szl-prev:focus-visible,#sz-lock .szl-exit:focus-visible{outline:2px dashed #f5d9a3;outline-offset:2px}
+#sz-lock .szl-note{margin:16px 0 0;font-size:.78rem;line-height:1.6;color:#8f826b}
+@media (max-width:360px){#sz-lock .szl-card{padding:26px 18px 22px}#sz-lock .szl-title{font-size:1.12rem}}
+</style>
+<div id="sz-lock" role="alertdialog" aria-modal="true" aria-labelledby="szl-title" aria-describedby="szl-desc">
+  <div class="szl-card">
+    <div class="szl-badge" aria-hidden="true">🔒</div>
+    <div class="szl-kicker">CHAPTER LOCKED</div>
+    <h1 class="szl-title" id="szl-title">🔒 이전 챕터를 먼저 완료해 주세요</h1>
+    <p class="szl-desc" id="szl-desc">제6챕터 〈<b>함정, 역추적의 밤</b>〉을(를) 완료해야 제7챕터가 열립니다.</p>
+    <div class="szl-btns">
+      <a class="szl-prev" id="szl-prev" href="./silent_zone_ch06.html">▶ 제6챕터로 이동</a>
+      <button class="szl-exit" id="szl-exit" type="button">← 허브로 돌아가기</button>
+    </div>
+    <p class="szl-note">같은 브라우저에서 이전 챕터를 완료하면 이어서 열립니다.</p>
+  </div>
+</div>
 <div id="app">
   <div id="stage-viewport">
     <div id="stage-wrapper"></div>
@@ -248,6 +281,59 @@ input[type=range]{width:100%;accent-color:var(--amber);height:32px}
   </div>
 </div>
 
+<script id="sz-lock-guard">
+(function(){
+  /* 직전 챕터 클리어 키 확인 — 실제 저장 키: ch0N_cleared='true' / silentzone_cleared{ch0N:true} / silentzone_progress{ch0N_cleared:true} */
+  var PREV_KEY='ch06', THIS_NUM=7;
+  var unlocked=false;
+  try{
+    if(localStorage.getItem(PREV_KEY+'_cleared')==='true') unlocked=true;
+    else{
+      var map=JSON.parse(localStorage.getItem('silentzone_cleared')||'{}');
+      if(map&&map[PREV_KEY]===true) unlocked=true;
+      else{
+        var prog=JSON.parse(localStorage.getItem('silentzone_progress')||'{}');
+        if(prog&&prog[PREV_KEY+'_cleared']===true) unlocked=true;
+      }
+    }
+  }catch(e){}
+  var el=document.getElementById('sz-lock');
+  var st=document.getElementById('sz-lock-style');
+  if(unlocked){
+    if(el&&el.parentNode)el.parentNode.removeChild(el);
+    if(st&&st.parentNode)st.parentNode.removeChild(st);
+    window.__SZ_LOCKED__=false;
+    return;
+  }
+  window.__SZ_LOCKED__=true;
+  try{document.title='무음지대: 9인의 기록 — 🔒 이전 챕터를 먼저 완료해 주세요';}catch(e){}
+  /* 배경 게임 UI 비활성화(클릭·포커스·보조기술 차단). 오버레이와 스크립트/스타일만 남긴다. */
+  try{
+    var kids=document.body.children;
+    for(var i=0;i<kids.length;i++){
+      var k=kids[i];
+      if(k===el||k===st||k.tagName==='SCRIPT'||k.tagName==='STYLE') continue;
+      k.setAttribute('inert','');k.setAttribute('aria-hidden','true');
+    }
+  }catch(e){}
+  /* 배경 키 입력 차단(오버레이 내부 조작은 허용) */
+  function blockKey(e){
+    if(el&&el.contains(e.target)) return;
+    e.stopImmediatePropagation();e.preventDefault();
+  }
+  document.addEventListener('keydown',blockKey,true);
+  document.addEventListener('keyup',blockKey,true);
+  document.addEventListener('keypress',blockKey,true);
+  var exitBtn=document.getElementById('szl-exit');
+  if(exitBtn)exitBtn.addEventListener('click',function(){
+    if(window.parent!==window){
+      window.parent.postMessage({type:'escape_room_exit',series:'silentzone',chapter:THIS_NUM},'*');
+    }else{
+      window.location.href='https://kidrunki.com/games/silent-zone/';
+    }
+  });
+})();
+</script>
 <script>
 'use strict';
 const CH = {"ending": {"text": "해시가 일치했다.\n5년 전, 인턴이던 서연이 적어둔 숫자가 증거가 됐다.\n그날 삭제된 것은 내부 비리 제보 파일이었다.\n\n금고 맨 안쪽, 한도윤의 봉투.\n수신인은 서도현이었다.\n\n“아홉 번째 자리에서 기다리겠습니다.”", "title": "아홉 번째 자리에서"}, "evidence": [{"id": "deletion_log_original", "name": "5년 전 사건 삭제 로그 원본", "requires": ["vault"], "say": "선배, 이 로그 원본은 꼭 챙겨야 해요.", "spot": "finale", "text": "5년 전 14일 밤, 삭제 실행 권한이 D-09였음이 찍힌 원본 로그입니다. 서연이 인턴 시절 남긴 해시 메모와 대조되는 자료로, 진 엔딩 송출 자료의 핵심입니다."}, {"id": "retainer_ledger", "name": "법무법인 수임료 원장", "requires": ["patrol7"], "say": "수임료 원장이에요, 선배. 법률 담당 실명이 여기 있어요.", "spot": "ev_ledger7", "text": "9인 중 법률 담당의 실명과 송금 경로가 적힌 원장입니다. 파기 일정과 함께 보관돼 있어, 이 법인이 삭제 의뢰를 반복해 맡아 왔음을 보여줍니다. 8챕터 복호화를 앞당깁니다."}], "hook": "법원 증거보전 명령은 받아냈다. 그러나 집행 시각은 내일이고, 소송 기록 파기는 오늘 밤으로 앞당겨졌다. 5년 전 14일 밤 삭제된 파일의 원본이 이 법무법인 금고에 있다. 윤태석이 건넨 보조 키와 파기 일정 정보가 있지만, 명령 집행 전에 들어가는 것은 두 사람에게도 법적 위험이 따른다. 그래도 오늘 밤을 넘기면 기록은 사라진다.", "key": "ch07", "num": 7, "opening": "선배, 증거보전 명령은 나왔지만 집행은 내일이에요. 그런데 파기가 오늘 밤으로 앞당겨졌어요. 윤태석 선배가 준 보조 키랑 파기 일정이 없었으면 알지도 못했을 거예요. 솔직히 말하면, 지금 들어가는 건 명령 집행 전 진입이라 우리한테도 책임이 따라요. 그래서 진입 시각이랑 사유는 제가 외부 기록으로 남겨둘게요. 지워지는 쪽이 아니라, 남기는 쪽으로요. 보조 키 케이스 안쪽에는 봉인 코드가 적혀 있어요. 6챕터 원장에서 본 그 코드예요. 세단기 조각부터 건져요. 보조 키가 있어도 금고 번호는 따로 도출해야 해요.", "puzzles": [{"adHint": "정답 힌트 — 순서: “사건번호 2021-기록-09…” → “의뢰인: 보안업체 대표 한…” → “삭제 범위: 수사 기록 일체…” → “원본 보관: 본 법인 금고…”", "answer": ["s1", "s2", "s3", "s4"], "cards": [{"id": "s1", "text": "“사건번호 2021-기록-09…”"}, {"id": "s2", "text": "“의뢰인: 보안업체 대표 한…”"}, {"id": "s3", "text": "“삭제 범위: 수사 기록 일체…”"}, {"id": "s4", "text": "“원본 보관: 본 법인 금고…”"}], "desc": "파기 예정 기록 조각을 문장 흐름대로 배치하세요. 서연이 조각 가장자리 무늬를 불러줍니다. “선배, 표지 조각에 날짜 도장이 찍혀 있어요. 14일 도장이요. 문서 형식을 따라가면 조각이 이어질 거예요.”", "hints": ["문서가 어떤 형식으로 시작되는지부터 떠올려 보세요.", "각 조각이 사건을 특정하는 정보인지, 대상인지, 범위인지, 보관 정보인지 나눠 보고 문장 흐름으로 이어 보세요.", "양끝 조각부터 고정하세요. 사건을 특정하는 쪽이 앞, 보관 장소를 말하는 쪽이 뒤에 가깝고, 가운데는 인과가 이어지는 쪽으로 맞추면 됩니다."], "id": "shredder", "item": {"desc": "5년 전 사건 파일이 법무법인 금고에 보관돼 있다.", "name": "복원된 소송 기록"}, "kind": "main", "objective": "파기 직전 소송 기록 조각을 순서대로 맞추세요", "requires": [], "scene": 0, "slots": ["첫 조각", "두 번째", "세 번째", "마지막 조각"], "solveSay": "선배, 의뢰인 이름이 '한'으로 시작해요. 금고로 가요.", "solveText": "기록이 복원됩니다. 5년 전 미제 사건 파일이 이 법무법인 금고에 보관돼 있습니다. 의뢰인 이름의 첫 글자는 '한'이었습니다.", "title": "세단기 조각 복원", "type": "order", "wrongSay": "선배, 사건번호부터예요. 흐름을 따라가세요.", "wrongText": "조각이 다른 사건 기록의 일부임이 드러납니다. 이 법무법인이 맡은 사건은 전부 기록 삭제 관련입니다."}, {"adHint": "정답 힌트 — 표시가 초록 구간 중앙에 올 때 누르세요. 3번 성공하면 됩니다.", "blockedSay": "선배, 세단기 기록부터예요. 금고 위치를 알아야 움직일 수 있어요.", "buttonLabel": "지금 이동", "desc": "경비 순찰 주기와 복도 센서등을 관찰하세요. 서연이 건물 밖에서 CCTV 사각지대를 무전으로 안내하며, 진입 기록을 외부에 남기고 있습니다. 센서등이 꺼진 구간에 이동하세요.", "hints": ["센서등이 꺼지는 주기가 있는지 먼저 지켜보세요.", "순찰 동선과 센서등 주기가 겹치지 않는 구간을 찾고, 그 구간이 돌아올 때 움직이세요.", "안전 구간 한가운데를 노리세요. 걸리더라도 드러나는 설계도가 단서가 되니, 주기를 익히는 데 집중하세요."], "hitText": "서고에 가까워졌습니다.", "id": "patrol7", "item": {"desc": "센서등 빛으로 드러난 설계도.", "name": "금고실 설계도 일부"}, "kind": "main", "missText": "센서등이 켜집니다. 그 빛으로 벽면 액자 뒤 설계도 일부가 드러납니다.", "need": 3, "objective": "센서등과 순찰 주기를 피해 서고로 이동하세요", "requires": ["shredder"], "scene": 0, "solveSay": "서고예요, 선배. 금고실 입구는 청구기호 빈 번호 쪽이에요.", "solveText": "서고에 도착했습니다. 센서등에 걸릴 때마다 액자 뒤 금고실 설계도가 드러났고, 덕분에 구조를 파악했습니다.", "speed": 32, "title": "야간 순찰 회피", "trackLabel": "센서등이 꺼진 구간(초록)에서 이동하세요. 세 구간을 통과해야 합니다.", "type": "timing", "wrongSay": "선배, 다음 주기를 노려요. 걸려도 단서는 나와요.", "zone": [54, 76]}, {"adHint": "정답 힌트 — 수사 기록 삭제 소송 ↔ 수사 무마 / 기소 기록 정정 소송 ↔ 기소 조절 / 기사 삭제 가처분 ↔ 언론 통제 / 계좌 기록 삭제 소송 ↔ 자금 세탁", "desc": "소송 사건 카드와 5챕터 역할 카드를 짝지으세요. 지우려 한 기록의 종류가 곧 그 담당의 영역입니다. 네 명의 실명이 복호화됩니다.", "hints": ["각 소송이 어떤 종류의 기록을 지우려 했는지부터 보세요.", "기록의 종류와, 그 기록을 다룰 수 있는 담당 영역을 서로 대조하세요.", "수사·기소·기사·계좌라는 기록의 성격이 각 역할의 영역과 맞물리는 지점을 하나씩 확정해 나가세요."], "id": "board7", "item": {"desc": "경찰·검찰·언론·금융 담당의 실명.", "name": "복호화된 실명 4인"}, "kind": "sub", "left": [{"id": "b1", "match": "d1", "okText": "경찰 쪽 인물의 실명이 복호화됩니다.", "text": "수사 기록 삭제 소송"}, {"id": "b2", "match": "d2", "okText": "검찰 쪽 인물의 실명이 복호화됩니다.", "text": "기소 기록 정정 소송"}, {"id": "b3", "match": "d3", "okText": "언론 쪽 인물의 실명이 복호화됩니다.", "text": "기사 삭제 가처분"}, {"id": "b4", "match": "d4", "okText": "금융 쪽 인물의 실명이 복호화됩니다.", "text": "계좌 기록 삭제 소송"}], "leftLabel": "소송 사건", "objective": "사건 카드와 역할 카드를 연결해 4인의 실명을 복호화하세요", "requires": ["shredder"], "right": [{"id": "d3", "text": "언론 통제"}, {"id": "d1", "text": "수사 무마"}, {"id": "d4", "text": "자금 세탁"}, {"id": "d2", "text": "기소 조절"}], "rightLabel": "역할", "scene": 0, "solveSay": "네 명 실명이 나왔어요, 선배. 나머지는 데이터 센터에 있을 거예요.", "solveText": "네 명의 실명이 복호화됐습니다. 명단은 이제 이름으로 불리기 시작했습니다.", "title": "소송 기록 대조 보드", "type": "match", "wrongSay": "선배, 지우려는 기록의 종류가 역할이에요.", "wrongText": "사건 내용이 역할과 맞지 않아요."}, {"adHint": "정답 힌트 — 이상 건: 청구기호 LAW-0104 · 행정 기록 / 청구기호 LAW-0107 · 기업 기록", "blockedSay": "선배, 서고에 도착해야 청구기호를 볼 수 있어요.", "checkLabel": "빈 번호 확정", "desc": "청구기호 목록을 순서대로 읽어보세요. 순서가 끊기는 지점이 비밀 금고실 입구를 가리킵니다. 서연이 말합니다. “선배, 목록에 없는 번호를 고를 순 없죠. 대신 순서가 끊기는 지점의 다음 항목을 골라 주세요.”", "hints": ["청구기호가 어떤 순서로 이어지는지 처음부터 따라가 보세요.", "번호가 건너뛰는 지점을 찾고, 그 바로 다음에 오는 항목에 주목하세요.", "순서가 끊긴 직후의 항목들이 입구를 가리킵니다. 끊기는 지점이 하나가 아닐 수 있으니 끝까지 읽어 보세요."], "id": "shelf7", "item": {"desc": "청구기호 빈 번호 사이 서가가 입구다.", "name": "금고실 입구"}, "kind": "sub", "missedText": "순서가 끊기는 지점이 남아 있어요.", "objective": "청구기호 체계의 빈 번호를 찾으세요", "requires": ["patrol7"], "rows": [{"id": "q1", "text": "청구기호 LAW-0101 · 민사 기록"}, {"id": "q2", "text": "청구기호 LAW-0102 · 형사 기록"}, {"anomaly": true, "id": "q3", "text": "청구기호 LAW-0104 · 행정 기록"}, {"id": "q4", "text": "청구기호 LAW-0105 · 가사 기록"}, {"anomaly": true, "id": "q5", "text": "청구기호 LAW-0107 · 기업 기록"}, {"id": "q6", "text": "청구기호 LAW-0108 · 조세 기록"}], "scene": 1, "solveSay": "빈 번호 사이 서가가 입구예요, 선배.", "solveText": "빈 번호 0103과 0106. 그 사이 서가가 비밀 금고실 입구였습니다.", "title": "서고 청구기호", "type": "filter", "wrongSay": "선배, 있는 게 아니라 없는 걸 찾으세요.", "wrongText": "그 항목 앞에서는 순서가 끊기지 않아요. 번호가 건너뛰는 지점을 찾으세요."}, {"adHint": "정답 힌트 — 사건번호 끝자리: 09, 5년 전 사건 날짜: 14, 봉인 번호 코드: 27 (으)로 입력하세요.", "blockedSay": "선배, 소송 기록과 서고 이동이 먼저예요.", "desc": "금고 번호는 세 단서의 조합입니다. 복원된 소송 기록의 사건번호 끝자리, 표지에 찍힌 날짜 도장의 일, 그리고 보조 키 케이스 안쪽에 각인된 봉인 코드입니다. 케이스를 뒤집자 각인이 보입니다. “봉인 코드 27”. 서연이 말합니다. “보조 키는 윤태석 선배가 줬고, 번호는 우리가 도출하는 거예요. 단서는 전부 이 건물 안에 있어요.” 세 값을 순서대로 입력하세요.", "fields": [{"accept": ["09", "9"], "id": "v1", "label": "사건번호 끝자리", "numeric": true, "placeholder": "두 자리"}, {"accept": ["14"], "id": "v2", "label": "5년 전 사건 날짜 (일)", "numeric": true, "placeholder": "두 자리"}, {"accept": ["27"], "id": "v3", "label": "봉인 번호 코드", "numeric": true, "placeholder": "두 자리"}], "hints": ["번호의 재료는 이미 손에 쥔 문서들 안에 있습니다. 새로 찾을 것은 없어요.", "복원한 기록의 사건번호, 표지의 날짜 도장, 보조 키 케이스 안쪽 각인을 각각 확인해 보세요. 서로 다른 곳에서 온 값들입니다.", "사건번호의 끝부분, 날짜 도장이 가리키는 날, 케이스 각인의 코드를 차례로 겹쳐 보세요. 각 값은 해당 단서에 적혀 있습니다."], "id": "vault", "item": {"desc": "금고에서 복원된 원본 파일.", "name": "5년 전 사건 파일"}, "kind": "main", "objective": "세 단서를 조합해 금고 번호를 도출하세요", "requires": ["shredder", "patrol7"], "scene": 1, "solveSay": "열렸어요, 선배. …봉투 수신인이 선배 이름이에요.", "solveText": "금고가 열립니다. 안에는 5년 전 사건 파일과, 한도윤의 이름으로 봉인된 봉투가 있습니다.", "title": "금고 다이얼 도출", "type": "code", "wrongSay": "선배, 세 문서에서 숫자 하나씩이에요. 사건번호, 날짜, 봉인 코드요.", "wrongText": "금고가 이전 개폐 기록을 표시합니다. 마지막 개폐자는 한도윤의 보안업체 직원이었습니다. 번호 단서를 다시 겹쳐보세요."}, {"adHint": "정답 힌트 — 해시값: 9F3A-77C1-D209 (으)로 입력하세요.", "blockedSay": "선배, 금고부터 열어야 파일이 나와요.", "desc": "서연이 인턴 시절 적어둔 해시 메모를 꺼냅니다. 그때 그녀는 원본 파일의 해시 앞부분만 메모 카드에 옮겨 적었고, 뒷부분은 적지 못했습니다. 복원 파일의 속성창에는 해시 뒷부분이 표시됩니다. “선배, 제 메모 카드 앞부분이랑 복원 파일 뒷부분을 조합해야 해요. 어느 한쪽만으로는 증거가 안 돼요.”\n메모 카드 앞부분: 9F3A-77C1\n복원 파일 뒷부분: D209\n두 조각을 이어 전체 해시를 입력하세요.", "fields": [{"accept": ["9F3A-77C1-D209"], "id": "hash", "label": "해시값 (메모 그대로)", "placeholder": "XXXX-XXXX-XXXX"}], "hints": ["해시는 한곳에 온전히 적혀 있지 않습니다. 두 조각을 모으는 것이 먼저예요.", "서연의 메모 카드와 복원 파일 속성창을 대조하세요. 앞부분과 뒷부분이 각각 어디에 있는지 확인하는 방식입니다.", "메모 카드에 적힌 앞부분 뒤에, 복원 파일이 보여주는 뒷부분을 같은 구분 형식으로 이어 붙여 보세요."], "id": "finale", "item": {"desc": "“아홉 번째 자리에서 기다리겠습니다.” 수신인은 서도현.", "name": "한도윤의 봉투"}, "kind": "finale", "objective": "서연의 해시 메모와 복원 파일의 해시를 대조하세요", "requires": ["vault"], "scene": 1, "solveSay": "선배, 해시가 일치해요. 제 메모가 증거가 됐어요. 그리고 이 봉투… 한도윤이 선배한테 남긴 거예요.", "solveText": "해시가 일치합니다. 5년 전 인턴이 적어둔 숫자가, 이제 증거가 됐습니다. 그날 삭제된 것은 내부 비리 제보 파일이었습니다. 금고 맨 안쪽 봉투에는 한도윤의 글씨가 있습니다. “아홉 번째 자리에서 기다리겠습니다.”", "title": "해시값과 봉투", "type": "code", "wrongSay": "선배, 메모 앞부분과 복원 파일 뒷부분을 겹쳐 보세요.", "wrongText": "해시가 맞지 않습니다. 메모를 그대로 입력하세요."}], "scenes": [{"name": "법무법인 야간 사무실", "short": "사무실", "spots": [{"h": 44, "id": "shredder", "label": "세단기와 파기 예정 기록", "w": 24, "x": 72, "y": 40}, {"h": 44, "id": "patrol7", "label": "복도 센서등과 순찰 동선", "w": 28, "x": 36, "y": 24}, {"h": 44, "id": "board7", "label": "소송 기록 대조 보드", "w": 28, "x": 4, "y": 34}, {"flavor": "도시 불빛이 번져요. 이 건물에서 지워진 기록이 몇 개나 될까요.", "h": 30, "id": "window7", "label": "비 내리는 창가", "w": 38, "x": 58, "y": 8}]}, {"name": "서고·비밀 금고실", "short": "금고실", "spots": [{"h": 56, "id": "vault", "label": "금고 다이얼", "w": 22, "x": 76, "y": 26}, {"h": 52, "id": "shelf7", "label": "서고 청구기호", "w": 34, "x": 8, "y": 20}, {"h": 40, "id": "finale", "label": "금고 안쪽 봉투", "w": 24, "x": 48, "y": 44}, {"h": 28, "id": "ev_ledger7", "label": "수임료 원장", "w": 24, "x": 30, "y": 66}, {"flavor": "사다리 발판에 먼지가 없어요. 자주 오르내린다는 뜻이에요.", "h": 28, "id": "ladder", "label": "서고 사다리", "w": 6, "x": 71, "y": 16}]}], "title": "법무법인의 금고"};
@@ -1044,14 +1130,19 @@ $('btn-start').addEventListener('click',()=>{
 $('btn-continue').addEventListener('click',()=>startGame(false));
 
 document.addEventListener('visibilitychange',()=>{
+  if(window.__SZ_LOCKED__)return;
   if(document.hidden){state.playTimeSec=currentPlayTime();state.sessionStartedAt=null;saveState();}
   else if(state.started&&!state.cleared&&$('title-screen').classList.contains('hidden')&&!state.sessionStartedAt){state.sessionStartedAt=Date.now();saveState();}
 });
 window.addEventListener('beforeunload',()=>{
+  if(window.__SZ_LOCKED__)return;
   state.playTimeSec=currentPlayTime();state.sessionStartedAt=null;saveState();
 });
 
 /* ---------- init ---------- */
+if(window.__SZ_LOCKED__){
+  /* 이전 챕터 미완료: BGM·타이머·장면 렌더링·타이틀 스포일러 노출을 시작하지 않는다 */
+} else {
 $('title-bg').src=IMGS[0];
 $('title-kicker').textContent='CHAPTER '+CH.num+' · 9인의 기록';
 $('title-sub').textContent='제'+CH.num+'챕터 〈'+CH.title+'〉';
@@ -1061,6 +1152,7 @@ $('btn-audio').setAttribute('aria-pressed',String(state.muted));
 buildScenes();updateHUD();syncContinue();syncClearedBadge();
 say(state.lastDialogue||CH.opening,true);
 requestAnimationFrame(()=>recalcPan(false));
+}
 </script>
 </body>
 </html>

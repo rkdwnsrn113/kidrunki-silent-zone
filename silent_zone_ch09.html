@@ -134,6 +134,39 @@ input[type=range]{width:100%;accent-color:var(--amber);height:32px}
 </style>
 </head>
 <body>
+<!-- 🔒 챕터 순차 잠금 오버레이 (직전 챕터 미클리어 시에만 표시) -->
+<style id="sz-lock-style">
+#sz-lock{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;padding-left:calc(20px + env(safe-area-inset-left,0px));padding-right:calc(20px + env(safe-area-inset-right,0px));padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));background:#05070b;background-image:radial-gradient(ellipse at 50% 18%,#1b1407 0%,#0b0906 52%,#05070b 100%);color:#f3ead8;font-family:-apple-system,'Segoe UI','Malgun Gothic',sans-serif;text-align:center;overflow:auto;-webkit-user-select:none;user-select:none}
+#sz-lock *{box-sizing:border-box;margin:0;padding:0}
+#sz-lock .szl-card{width:100%;max-width:420px;margin:auto;padding:32px 24px 26px;border-radius:20px;background:linear-gradient(180deg,rgba(31,24,12,.96),rgba(13,11,8,.98));border:1px solid rgba(217,179,108,.38);box-shadow:0 24px 60px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,220,150,.08)}
+#sz-lock .szl-badge{display:flex;align-items:center;justify-content:center;width:64px;height:64px;margin:0 auto 14px;border-radius:50%;background:rgba(217,179,108,.12);border:1px solid rgba(217,179,108,.45);font-size:30px;line-height:1}
+#sz-lock .szl-kicker{margin:0 0 8px;font-size:.72rem;font-weight:800;letter-spacing:.24em;color:#d9b36c}
+#sz-lock .szl-title{margin:0 0 10px;font-size:1.28rem;font-weight:800;line-height:1.4;letter-spacing:-.02em;color:#fff7e6;word-break:keep-all}
+#sz-lock .szl-desc{margin:0 0 22px;font-size:.94rem;line-height:1.75;color:#cdbfa4;word-break:keep-all}
+#sz-lock .szl-desc b{color:#f5d9a3}
+#sz-lock .szl-btns{display:flex;flex-direction:column;gap:10px}
+#sz-lock .szl-prev,#sz-lock .szl-exit{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;padding:13px 18px;border-radius:12px;font:inherit;font-size:.98rem;font-weight:800;line-height:1.3;text-decoration:none;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+#sz-lock .szl-prev{background:#d9b36c;border:1px solid #e8c983;color:#1a1206 !important;box-shadow:0 8px 22px rgba(217,179,108,.28)}
+#sz-lock .szl-prev:hover,#sz-lock .szl-prev:focus-visible{background:#e8c983}
+#sz-lock .szl-exit{background:rgba(255,255,255,.04);border:1px solid rgba(217,179,108,.32);color:#e9dcc3}
+#sz-lock .szl-exit:hover,#sz-lock .szl-exit:focus-visible{background:rgba(217,179,108,.12);border-color:rgba(217,179,108,.6)}
+#sz-lock .szl-prev:focus-visible,#sz-lock .szl-exit:focus-visible{outline:2px dashed #f5d9a3;outline-offset:2px}
+#sz-lock .szl-note{margin:16px 0 0;font-size:.78rem;line-height:1.6;color:#8f826b}
+@media (max-width:360px){#sz-lock .szl-card{padding:26px 18px 22px}#sz-lock .szl-title{font-size:1.12rem}}
+</style>
+<div id="sz-lock" role="alertdialog" aria-modal="true" aria-labelledby="szl-title" aria-describedby="szl-desc">
+  <div class="szl-card">
+    <div class="szl-badge" aria-hidden="true">🔒</div>
+    <div class="szl-kicker">CHAPTER LOCKED</div>
+    <h1 class="szl-title" id="szl-title">🔒 이전 챕터를 먼저 완료해 주세요</h1>
+    <p class="szl-desc" id="szl-desc">제8챕터 〈<b>설계자의 컨트롤 룸</b>〉을(를) 완료해야 제9챕터가 열립니다.</p>
+    <div class="szl-btns">
+      <a class="szl-prev" id="szl-prev" href="./silent_zone_ch08.html">▶ 제8챕터로 이동</a>
+      <button class="szl-exit" id="szl-exit" type="button">← 허브로 돌아가기</button>
+    </div>
+    <p class="szl-note">같은 브라우저에서 이전 챕터를 완료하면 이어서 열립니다.</p>
+  </div>
+</div>
 <div id="app">
   <div id="stage-viewport">
     <div id="stage-wrapper"></div>
@@ -248,6 +281,59 @@ input[type=range]{width:100%;accent-color:var(--amber);height:32px}
   </div>
 </div>
 
+<script id="sz-lock-guard">
+(function(){
+  /* 직전 챕터 클리어 키 확인 — 실제 저장 키: ch0N_cleared='true' / silentzone_cleared{ch0N:true} / silentzone_progress{ch0N_cleared:true} */
+  var PREV_KEY='ch08', THIS_NUM=9;
+  var unlocked=false;
+  try{
+    if(localStorage.getItem(PREV_KEY+'_cleared')==='true') unlocked=true;
+    else{
+      var map=JSON.parse(localStorage.getItem('silentzone_cleared')||'{}');
+      if(map&&map[PREV_KEY]===true) unlocked=true;
+      else{
+        var prog=JSON.parse(localStorage.getItem('silentzone_progress')||'{}');
+        if(prog&&prog[PREV_KEY+'_cleared']===true) unlocked=true;
+      }
+    }
+  }catch(e){}
+  var el=document.getElementById('sz-lock');
+  var st=document.getElementById('sz-lock-style');
+  if(unlocked){
+    if(el&&el.parentNode)el.parentNode.removeChild(el);
+    if(st&&st.parentNode)st.parentNode.removeChild(st);
+    window.__SZ_LOCKED__=false;
+    return;
+  }
+  window.__SZ_LOCKED__=true;
+  try{document.title='무음지대: 9인의 기록 — 🔒 이전 챕터를 먼저 완료해 주세요';}catch(e){}
+  /* 배경 게임 UI 비활성화(클릭·포커스·보조기술 차단). 오버레이와 스크립트/스타일만 남긴다. */
+  try{
+    var kids=document.body.children;
+    for(var i=0;i<kids.length;i++){
+      var k=kids[i];
+      if(k===el||k===st||k.tagName==='SCRIPT'||k.tagName==='STYLE') continue;
+      k.setAttribute('inert','');k.setAttribute('aria-hidden','true');
+    }
+  }catch(e){}
+  /* 배경 키 입력 차단(오버레이 내부 조작은 허용) */
+  function blockKey(e){
+    if(el&&el.contains(e.target)) return;
+    e.stopImmediatePropagation();e.preventDefault();
+  }
+  document.addEventListener('keydown',blockKey,true);
+  document.addEventListener('keyup',blockKey,true);
+  document.addEventListener('keypress',blockKey,true);
+  var exitBtn=document.getElementById('szl-exit');
+  if(exitBtn)exitBtn.addEventListener('click',function(){
+    if(window.parent!==window){
+      window.parent.postMessage({type:'escape_room_exit',series:'silentzone',chapter:THIS_NUM},'*');
+    }else{
+      window.location.href='https://kidrunki.com/games/silent-zone/';
+    }
+  });
+})();
+</script>
 <script>
 'use strict';
 const CH = {"ending": {"text": "새벽이 오고 있었다.\n신호는 이미, 각자의 선택만큼 멀리 가 있었다.", "title": "무음지대의 새벽"}, "endings": {"bad": {"kicker": "BAD ENDING", "text": "송출은 스스로 멈췄다.\n개시 신호를 받지 못한 백업은 끝내 진입하지 못했고,\n증거는 다시 봉인됐으며, 사건은 “확인 중”으로 남았다.\n도시는 다시 조용해졌다.\n\n몇 달 뒤, 새로운 삭제 승인 로그에 서도현의 이름이 찍혔다.\n이번에는 그가 정말로 승인한 것인지, 아무도 모른다.\n\n기록은 있는데, 아무도 말하지 않는 구역.\n무음지대는 계속된다.", "title": "다시, 무음"}, "normal": {"kicker": "NORMAL ENDING", "text": "송출은 시작됐고, 신호를 받은 백업이 송신소를 확보했다.\n조직망과 간부는 검거됐다.\n그러나 공개된 기록이 닿지 못한 최상부 비호 세력 일부는, 그 틈에 꼬리를 자르고 빠져나갔다.\n\n서도현의 이름은 여전히 로그에 남아 있고,\n도시는 다시 조용해졌다.\n\n다만 이번에는, 조용해진 이유를 아는 사람이 둘이다.", "title": "반쪽의 폭로"}, "preserve": {"kicker": "BAD ENDING", "text": "송출은 시작됐다. 조직망과 간부는 검거됐고, 도시는 한동안 시끄러웠다.\n그러나 서도현의 이름이 찍힌 로그만은 공개되지 않았다. 조직은 무너졌지만, 아홉 번째 자리의 진실은 끝내 기록에 남지 않았다.\n\n몇 달 뒤, 새로운 삭제 승인 로그에 다시 서도현의 이름이 찍혔다.\n이번에는 그가 정말로 승인한 것인지, 아무도 모른다. 지우지 않은 기록이, 그를 붙잡고 있었다.\n\n기록은 있는데, 아무도 말하지 않는 구역.\n무음지대는 계속된다.", "title": "반쪽의 침묵"}, "true": {"kicker": "TRUE ENDING", "text": "송출본은 언론·검찰·공공 서버에 동시에 도착했다.\n한 곳을 지워도 다른 곳이 남는 기록이 됐다.\n송출 개시 신호를 받은 백업이 송신소로 진입했고, 장비와 원본은 그대로 확보됐다.\n\n모아 온 증거가 촘촘했고, 아홉 번째 자리의 원본까지 공개됐다.\n9인 전원에 대한 수사가 개시됐다.\n5년 전 미제 사건도 재수사에 들어갔다.\n\n서도현은 자기 이름이 찍힌 로그까지 공개한 대가로 감찰을 받았다.\n그러나 이번에는, 기록이 남아 있었다.\n\n비가 그친 새벽, 서연의 무전이 들렸다.\n“선배, 이번엔 다 찍혔어요.”", "title": "새벽의 공명"}}, "evidence": [{"id": "jammer_install_log", "name": "교란 장치 설치 기록", "requires": ["power9"], "say": "교란 장치 설치 기록이에요, 선배. 미리 장악한 거예요.", "spot": "ev_jammer", "text": "점검 일지를 복원하면 조직이 송신소를 미리 장악했다는 설치 날짜가 확정됩니다. 백업이 송출 개시 신호 전까지 대기해야 했던 이유이기도 합니다. 먼저 움직였다면 이 장치가 증거부터 끊었을 것입니다."}, {"id": "dawn_radio_log", "name": "새벽의 무전 기록", "requires": ["jam"], "say": "선배, 이 무전은 기록으로 남길게요. 지워지지 않게요.", "spot": "ev_radio", "text": "서연과의 마지막 무전을 녹음 파일로 남겼습니다. 수신 채널이 사전에 협의돼 있던 덕분에, 이 기록은 송신소 밖에도 사본이 남습니다. 엔딩 후에도 이 기록은 지워지지 않을 것입니다."}], "hook": "폐쇄된 방송 송신소. 이곳에 마지막 단말기 BR-09와, 한 번 내보내면 회수할 수 없는 송신 설비가 함께 있다. 서연은 미리 언론·검찰·공공 서버의 수신 채널을 협의해 두었다. 오프라인 원본을 물리적으로 들고 와 동시 송출하면, 내부망 감시와 D-09의 삭제가 닿기 전에 기록이 여러 곳에 남는다. 전원 차단과 송신 교란을 뚫는 마지막 밤이다.", "key": "ch09", "num": 9, "opening": "선배, 마지막이에요. 여길 고른 이유부터 분명히 해요. BR-09 단말기가 이 송신소에 있고, 송신 설비가 살아나면 원본을 한 번에 여러 곳으로 내보낼 수 있어요. 사무실 내부망으로 올렸다간 감시에 걸리고, D-09가 닿는 순간 지워져요. 그래서 오프라인 원본을 직접 들고 온 거예요. 언론·검찰·공공 서버 수신 채널은 제가 미리 협의해 뒀어요. 받는 쪽은 준비됐어요. 경찰 백업은 송출이 시작됐다는 신호를 받고 진입할 거예요. 먼저 들어오면 조직이 눈치채고 전원과 증거부터 끊을 테니까요. 전원부터 복구하고, 교란을 우회하고, 송출 순서를 정해요. 무엇을 먼저 내보낼지가 엔딩의 얼굴이 될 거예요.", "puzzles": [{"adHint": "정답 힌트 — 송신 장비 46~54 / 냉각 26~34 / 조명 16~24", "desc": "조직이 미리 끊어 둔 전원을 회로별로 복구하세요. 서연이 계기판 라벨을 읽어줍니다. “정격이 송신 장비 50, 냉각 30, 조명 20이에요, 선배. 송신 장비가 가장 무겁게 먹고, 냉각이 그다음이에요. 조명은 최소한만요. 냉각을 미루면 송신 중에 과열돼요.” 라벨 수치 근처로 조정하고 확정 버튼을 눌러 확인하세요.", "hints": ["회로마다 필요한 몫의 크기가 다릅니다. 어떤 장비가 가장 무겁게 전원을 먹는지부터 가늠해 보세요.", "송신 장비에 가장 많이, 냉각에 그다음으로, 조명에는 최소한만 나눠 보세요.", "세 막대의 높이가 송신·냉각·조명 순으로 완만하게 낮아지는 모양을 만들어 보세요."], "id": "power9", "item": {"desc": "교란 장치 위치까지 확인했다.", "name": "송신 전원 복구"}, "kind": "main", "meterLabel": "송신 장비가 가장 무겁고, 냉각이 그다음입니다.", "objective": "회로별 전원을 복구해 송신 장비를 살리세요", "requires": [], "scene": 0, "sliders": [{"label": "송신 장비", "max": 54, "min": 46, "range": [0, 80], "start": 10, "unit": ""}, {"label": "냉각", "max": 34, "min": 26, "range": [0, 60], "start": 55, "unit": ""}, {"label": "조명", "max": 24, "min": 16, "range": [0, 50], "start": 45, "unit": ""}], "solveSay": "전원 복구됐어요, 선배. 교란 장치 위치도 찾았어요.", "solveText": "전원이 복구됩니다. 잘못 켠 회로에서는 조직이 설치한 송신 교란 장치의 위치가 드러났습니다.", "title": "기계실 전원 복구", "type": "sliders"}, {"adHint": "정답 힌트 — 순서: 기계실 단자함 → 복도 배선 덕트 → 제어실 분배반 → 조직의 차단 장치", "answer": ["t1", "t2", "t3", "t4"], "blockedSay": "선배, 전원부터예요. 어두워서는 배선이 안 보여요.", "cards": [{"id": "t1", "text": "기계실 단자함"}, {"id": "t2", "text": "복도 배선 덕트"}, {"id": "t3", "text": "제어실 분배반"}, {"id": "t4", "text": "조직의 차단 장치"}], "desc": "끊긴 전화선의 배선을 따라가세요. 이 선이 살아나야 백업과 닿을 수 있습니다. 배선은 기계실에서 건물 안쪽으로 이어지고, 차단 지점을 찾으면 제어실에서 우회할 수 있습니다.", "hints": ["지금 서 있는 기계실 쪽에서 배선을 따라가기 시작해 보세요.", "선이 건물 안쪽으로 이동하는 동선을 생각해 보세요. 경유 지점은 그 길목에 있습니다.", "가장 안쪽 끝에서 조직이 손을 댄 흔적을 찾으세요. 차단 지점은 배선의 맨 끝에 있습니다."], "id": "phone9", "item": {"desc": "조직이 전화선을 끊은 지점.", "name": "차단 지점 위치"}, "kind": "sub", "objective": "끊긴 전화선의 배선을 따라가 차단 지점을 찾으세요", "requires": ["power9"], "scene": 0, "slots": ["출발", "경유 1", "경유 2", "차단 지점"], "solveSay": "차단 지점 찾았어요, 선배.", "solveText": "차단 지점을 찾았습니다. 제어실에서 우회할 수 있습니다.", "title": "비상 전화 배선", "type": "order", "wrongSay": "선배, 단자함부터 따라가세요.", "wrongText": "배선이 어긋나요. 단자함에서 시작해 제어실로 이어집니다."}, {"adHint": "정답 힌트 — 송신 주파수 98~99MHz / 출력 46~58%", "blockedSay": "선배, 기계실 전원부터예요.", "desc": "서연이 외부 서버 수신 상태를 불러줍니다. 교란 장치 화면에는 교란 주파수 97.3MHz가 표시돼 있습니다. 수신 채널표에서는 그 바로 위 98MHz대 초반 채널만 비어 있습니다. “교란 대역을 비켜 가요. 출력은 너무 약하면 닿지 않고, 너무 세면 저쪽에 잡혀요. 출력 눈금의 중간쯤이 안전해요.” 빈 채널에 맞추고 확정 버튼을 눌러 확인하세요.", "hints": ["장치 화면에 표시된 교란 주파수부터 확인하고, 그 대역 자체는 피해서 조정해 보세요.", "교란 표시 바로 위의 빈 채널을 찾고, 출력은 약하지도 세지도 않게 맞춰 보세요.", "채널표에서 비어 있는 대역에 주파수를 두고, 출력은 조절 범위의 한가운데 부근에 두어 보세요."], "id": "jam", "item": {"desc": "조직이 두려워하는 것은 9번째 자리 공개다.", "name": "교란 우회 채널"}, "kind": "main", "meterLabel": "교란 대역 바로 옆 빈 대역에서 출력을 맞추세요.", "objective": "주파수와 출력을 조정해 교란을 피하세요", "requires": ["power9"], "scene": 1, "sliders": [{"label": "송신 주파수", "max": 99, "min": 98, "range": [95, 102], "start": 96, "step": 0.1, "unit": "MHz"}, {"label": "출력", "max": 58, "min": 46, "range": [0, 100], "start": 15, "unit": "%"}], "solveSay": "우회 성공이에요, 선배. 저쪽이 제일 두려워하는 건 9번째 자리 공개예요.", "solveText": "교란을 우회했습니다. 교란 주파수에 걸렸을 때 조직 측 송신이 잡혔고, 그들이 가장 두려워하는 것이 9번째 자리 공개임을 알게 됐습니다.", "title": "송신 교란 우회", "type": "sliders"}, {"adHint": "정답 힌트 — 순서: 9인 명단 원본 (언론) → 삭제 로그 원본 (검찰) → 자금 흐름 기록 (공공 서버) → 9번째 자리 원본 로그 (전 채널)", "answer": ["k1", "k2", "k3", "k4"], "blockedSay": "선배, 교란 우회부터예요. 채널이 열려야 패키지를 보낼 수 있어요.", "cards": [{"id": "k1", "text": "9인 명단 원본 (언론)"}, {"id": "k2", "text": "삭제 로그 원본 (검찰)"}, {"id": "k3", "text": "자금 흐름 기록 (공공 서버)"}, {"id": "k4", "text": "9번째 자리 원본 로그 (전 채널)"}], "desc": "증거를 어떤 순서로 내보낼지 정하세요. 수신 채널은 서연이 미리 협의해 두었습니다. 서연이 각 채널의 성격을 알려줍니다. “언론은 명단처럼 한눈에 들어오는 자료에 반응해요. 검찰은 원본 로그의 무게를 봐요. 공공 서버는 자금 흐름 같은 자료를 공개 검증용으로 보관해요. 그리고 전 채널 동시 송출은, 한 번 나가면 되돌릴 수 없어요.”", "hints": ["각 패키지가 닿을 수신처의 성격을 먼저 읽어 보세요. 순서의 단서는 거기에 있습니다.", "세상이 먼저 알아야 조직이 막을 수 없게 되는 것과, 개인에게 가장 큰 대가가 따르는 것을 나눠 생각해 보세요.", "앞쪽일수록 공개의 파급이 크고, 뒤쪽일수록 되돌릴 수 없는 결단이 필요한 자료를 배치해 보세요."], "id": "package", "item": {"desc": "명단→삭제 로그→자금 흐름→9번째 자리 순서.", "name": "송출 패키지"}, "kind": "main", "objective": "송출 순서를 정하세요. 무엇이 먼저 나가는지가 엔딩의 얼굴입니다", "requires": ["jam"], "scene": 1, "slots": ["첫 송출", "두 번째 송출", "세 번째 송출", "마지막 송출"], "solveSay": "패키지 완성했어요, 선배. 마지막은 9번째 자리예요.", "solveText": "송출 패키지가 구성됐습니다. 마지막에 나가는 것이 9번째 자리 원본 로그입니다. 자기 이름이 들어갈 자리까지 공개하는 순서입니다.", "title": "증거 송출 패키지 구성", "type": "order", "wrongSay": "선배, 각 채널이 먼저 보는 것부터예요.", "wrongText": "배분이 어긋나요. 검찰은 원본 로그, 언론은 명단부터예요."}, {"adHint": "정답 힌트 — 어느 선택이든 진행됩니다. 최종 판단은 송출 순간에 하세요.", "blockedSay": "선배, 전원·교란 우회·패키지가 모여야 송신할 수 있어요.", "choices": [{"desc": "자기 이름이 찍힌 로그와 9번째 자리까지 전부 공개한다.", "feedback": "서연이 신호를 붙잡습니다. “선배, 이번엔 다 찍힐 거예요.”", "id": "full", "say": "전량 송출해요, 선배. 이번엔 다 찍힐 거예요.", "title": "전량 송출"}, {"desc": "자기 기록만 제외하고 송출한다. 조직은 무너지지만, 자기 이름은 남는다.", "feedback": "서연이 잠시 침묵합니다. “…알겠어요, 선배.”", "id": "preserve", "say": "…알겠어요, 선배. 그래도 조직은 무너져요.", "title": "일부 보존"}, {"desc": "타협한다. 증거는 봉인되고 도시는 다시 조용해진다.", "feedback": "신호가 끊깁니다. 비 소리만 남습니다.", "id": "stop", "say": "선배… 정말 이걸로 끝내요?", "title": "송출 중단"}], "desc": "서연이 신호를 붙잡고 있습니다. 사전에 협의된 수신 채널들이 대기 중이고, 경찰 백업은 송출 개시 신호를 기다리고 있습니다. 진행률 게이지가 차오르는 동안 한도윤의 마지막 메시지가 뜹니다. “서도현 경위, 당신 이름만 지우면 됩니다.” 송출 범위를 결정하세요. 모은 증거가 많을수록, 그리고 아홉 번째 자리의 원본까지 있을수록, 공개의 무게는 달라집니다.", "hints": ["송출 범위를 어디까지 여는지가 결말의 성격을 정합니다. 자기 이름이 찍힌 로그를 어떻게 할지가 핵심입니다.", "모은 증거가 많을수록, 그리고 아홉 번째 자리의 원본까지 있을수록 폭로는 깊어집니다.", "자기 이름까지 전부 공개하는 선택이 가장 멀리 가는 길입니다. 그 대가를 감당할 수 있는지 물어보고 골라 보세요."], "id": "finale", "item": {"desc": "송출 범위를 결정했다.", "name": "최후의 송신"}, "kind": "finale", "objective": "송출 범위를 결정하세요", "requires": ["power9", "jam", "package"], "scene": 1, "solveSay": "송신 시작해요, 선배.", "solveText": "송신이 시작됩니다.", "title": "최후의 송신", "type": "choice"}], "scenes": [{"name": "방송 송신소 기계실", "short": "기계실", "spots": [{"h": 50, "id": "power9", "label": "기계실 전원반", "w": 30, "x": 6, "y": 30}, {"h": 40, "id": "phone9", "label": "비상 전화 배선", "w": 22, "x": 42, "y": 44}, {"h": 42, "id": "ev_jammer", "label": "송신탑 점검 기록", "w": 24, "x": 68, "y": 36}, {"flavor": "진공관 불빛이 아직 살아 있어요. 이 기계는 기록을 내보내는 기계예요.", "h": 54, "id": "racks9", "label": "송신기 랙", "w": 15, "x": 84, "y": 24}]}, {"name": "송신탑 제어실", "short": "제어실", "spots": [{"h": 42, "id": "jam", "label": "송신 교란 우회 장치", "w": 30, "x": 8, "y": 44}, {"h": 40, "id": "package", "label": "증거 송출 패키지 구성", "w": 24, "x": 42, "y": 48}, {"h": 48, "id": "finale", "label": "최후의 송신 콘솔", "w": 24, "x": 74, "y": 42}, {"h": 26, "id": "ev_radio", "label": "무전 녹음 장치", "w": 16, "x": 60, "y": 66}, {"flavor": "비가 그치고 있어요, 선배. 새벽이 와요.", "h": 36, "id": "dawn", "label": "새벽 창가", "w": 64, "x": 18, "y": 8}]}], "title": "무음지대의 새벽"};
@@ -1044,14 +1130,19 @@ $('btn-start').addEventListener('click',()=>{
 $('btn-continue').addEventListener('click',()=>startGame(false));
 
 document.addEventListener('visibilitychange',()=>{
+  if(window.__SZ_LOCKED__)return;
   if(document.hidden){state.playTimeSec=currentPlayTime();state.sessionStartedAt=null;saveState();}
   else if(state.started&&!state.cleared&&$('title-screen').classList.contains('hidden')&&!state.sessionStartedAt){state.sessionStartedAt=Date.now();saveState();}
 });
 window.addEventListener('beforeunload',()=>{
+  if(window.__SZ_LOCKED__)return;
   state.playTimeSec=currentPlayTime();state.sessionStartedAt=null;saveState();
 });
 
 /* ---------- init ---------- */
+if(window.__SZ_LOCKED__){
+  /* 이전 챕터 미완료: BGM·타이머·장면 렌더링·타이틀 스포일러 노출을 시작하지 않는다 */
+} else {
 $('title-bg').src=IMGS[0];
 $('title-kicker').textContent='CHAPTER '+CH.num+' · 9인의 기록';
 $('title-sub').textContent='제'+CH.num+'챕터 〈'+CH.title+'〉';
@@ -1061,6 +1152,7 @@ $('btn-audio').setAttribute('aria-pressed',String(state.muted));
 buildScenes();updateHUD();syncContinue();syncClearedBadge();
 say(state.lastDialogue||CH.opening,true);
 requestAnimationFrame(()=>recalcPan(false));
+}
 </script>
 </body>
 </html>
