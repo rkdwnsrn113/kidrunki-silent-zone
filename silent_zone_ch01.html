@@ -1006,7 +1006,7 @@
           <span class="buddy-name">강서연 경장</span>
           <span class="buddy-role">디지털 포렌식팀</span>
         </div>
-        <div class="buddy-text" id="buddy-text">비까지 오는 밤이네요, 선배. 제보자 김지훈 씨가 마지막으로 남긴 패킷 흔적부터 짚어볼까요? 화이트보드랑 책상 서류부터 확인해 주세요.</div>
+        <div class="buddy-text" id="buddy-text">선배, 건진 건 패킷 조각뿐이에요. 원본 열쇠와 복호화 USB는 증거 캐비닛에 봉인돼 있는데, 삭제 명령이 그 접근 로그부터 지우고 있어요.</div>
       </div>
       <div class="buddy-controls">
         <button id="btn-hint" class="hint-btn">무전 힌트</button>
@@ -1016,7 +1016,7 @@
     </div>
     <div class="buddy-objective">
       <span>현재 목표</span>
-      <strong id="objective-text">사무실 단서를 조사해 증거 캐비닛을 여세요</strong>
+      <strong id="objective-text">원본은 어디에 봉인됐는가 — 접근 로그가 지워지기 전에</strong>
       <button id="btn-objective-locate" class="locate-btn" type="button">위치 보기</button>
     </div>
     <div id="sr-live" class="sr-only" aria-live="polite"></div>
@@ -1155,7 +1155,7 @@
   <div class="opening-card">
     <div class="modal-kicker">INCOMING PACKET</div>
     <h3 class="opening-title" id="opening-title">제보 패킷이 지워지고 있습니다</h3>
-    <p class="opening-desc">사흘 전, 익명 제보자가 특수수사팀에 연락했다. “오늘 밤 23시 05분, 기록을 보내겠습니다. 제가 연락이 끊기면, 그게 신호입니다.” 약속 시각, 제보자 김지훈은 나타나지 않았고 패킷만 도착했다. 그가 걸어 둔 자동 전송이었고, 패킷 수신을 감지한 삭제 명령이 뒤따라 들어오고 있다. 줄을 눌러 잠그면 기록이 고정됩니다. 놓친 줄은 서연이 백업에서 복원합니다.</p>
+    <p class="opening-desc">사흘 전, 익명 제보자가 특수수사팀에 연락했다. “오늘 밤 23시 05분, 기록을 보내겠습니다. 제가 연락이 끊기면, 그게 신호입니다.” 약속 시각, 제보자 김지훈은 나타나지 않았고 패킷만 도착했다. 그가 걸어 둔 자동 전송이었고, 패킷 수신을 감지한 삭제 명령이 뒤따라 들어오고 있다. 패킷 본문은 비어 있고, 원본 위치를 가리키는 헤더만 남았다. 줄을 눌러 잠그면 기록이 고정됩니다. 놓친 줄은 서연이 백업에서 복원합니다.</p>
     <div id="opening-lines"></div>
     <div class="opening-actions">
       <button class="btn" id="opening-skip">건너뛰기</button>
@@ -1218,7 +1218,7 @@
     doorCode: '',
     rackSeq: [], // completed step ids in order
     timelinePick: [],
-    lastDialogue: '선배, 김지훈 씨가 연락이 끊겼어요. 사흘 전 익명 제보로 오늘 밤 패킷을 보내겠다던 그 사람요. 약속 시각이 지났는데 본인 대신 패킷만 도착했고, 들어오는 족족 지워지고 있어요. 윤태석 선배는 보관실 쪽을 확인 중이니, 일단 우리 둘로 건져요.',
+    lastDialogue: '선배, 건진 건 패킷 조각뿐이에요. 헤더에 이렇게 적혀 있어요. 원본은 BR-01 단말기 SSD, 출입 열쇠와 복호화 USB는 증거 캐비닛에 봉인 등록. 그런데 지금 삭제 명령이 캐비닛 접근 로그까지 지우고 있어요. 로그가 사라지면, 누가 먼저 열었는지 영영 증명 못 해요.',
     unlockedRoom2: false,
     muted: false
   });
@@ -1745,7 +1745,11 @@
   /* =========================================================
      5. PARTNER DIALOGUE & 3-STAGE HINTS (강서연 경장)
      ========================================================= */
-  function say(text, withRadio = true) {
+  function say(text, withRadio = true, speaker) {
+    const nameEl = document.querySelector('.buddy-name');
+    const roleEl = document.querySelector('.buddy-role');
+    if (nameEl) nameEl.textContent = speaker === 'dohyun' ? '서도현 경위' : '강서연 경장';
+    if (roleEl) roleEl.textContent = speaker === 'dohyun' ? '특수수사팀' : '디지털 포렌식팀';
     state.lastDialogue = text;
     const live = document.getElementById('sr-live');
     if (live) live.textContent = text;
@@ -1784,69 +1788,69 @@
   function getCurrentObjective() {
     const s = state.solved;
     if (state.scene === 'office') {
-      if (!s.timeline) return { key: 'timeline', text: '화이트보드의 사건 타임라인을 정리하세요' };
-      if (!s.desk) return { key: 'desk', text: '책상 위 서류에서 위조된 문서를 찾으세요' };
-      if (!s.laptop) return { key: 'laptop', text: '노트북 로그에서 내부 삭제 시도를 찾아내세요' };
-      if (!s.cabinet) return { key: 'cabinet', text: '오른쪽 철제 증거 캐비닛 자물쇠를 여세요' };
-      return { key: 'move_b2', text: '상단 버튼으로 은신처(B2)로 이동하세요' };
+      if (!s.timeline) return { key: 'timeline', text: '김지훈은 마지막으로 어디서 찍혔는가 — 인수인계 보드' };
+      if (!s.desk) return { key: 'desk', text: '캐비닛에 등록된 건 무엇인가 — 책상 서류철의 거짓말' };
+      if (!s.laptop) return { key: 'laptop', text: '누가 먼저 캐비닛에 손댔는가 — 노트북 감사 로그' };
+      if (!s.cabinet) return { key: 'cabinet', text: '세 기록이 가리키는 봉인 코드 — 로그가 사라지기 전에' };
+      return { key: 'move_b2', text: '열쇠 태그가 가리키는 곳, 구관 B2 — 원본 SSD' };
     } else {
-      if (!s.boxes) return { key: 'boxes', text: '왼쪽 선반·박스의 케이블과 메모를 조사하세요' };
-      if (!s.power) return { key: 'power', text: '철문 옆 벽면 스위치로 전원을 켜세요' };
-      if (!s.monitors) return { key: 'monitors', text: '듀얼 모니터에 IP·포트를 연결하고 USB를 적용하세요' };
-      if (!s.rack) return { key: 'rack', text: '서버 랙에서 안전 분리 순서로 SSD를 확보하세요' };
-      if (!s.door) return { key: 'door', text: '오른쪽 철문 비상 해제 코드를 입력하세요' };
+      if (!s.boxes) return { key: 'boxes', text: '이 은신처는 누가 관리했는가 — 케이블 끝의 메모' };
+      if (!s.power) return { key: 'power', text: '꺼진 모니터는 무엇을 숨기고 있는가 — 전원 복구' };
+      if (!s.monitors) return { key: 'monitors', text: '복호화 USB가 여는 것 — BR-01 터미널 접속' };
+      if (!s.rack) return { key: 'rack', text: '원본을 지우지 않고 꺼내는 법 — 랙 안전 분리' };
+      if (!s.door) return { key: 'door', text: '잠긴 철문 — 두 코드가 만드는 비상 해제' };
       return { key: 'done', text: '사건 현장 확보 완료' };
     }
   }
 
   const HINTS = {
     timeline: [
-      '창가 옆 화이트보드부터 보세요. 김지훈 씨 동선이 사진으로 붙어 있어요.',
+      '김지훈 씨가 마지막으로 어디서 찍혔는지부터예요. 당직 인수인계 보드에 동선 사진이 붙어 있어요.',
       '세 기록의 시각을 서로 비교해 보세요. 동선은 시간 순서대로 이어져야 해요.',
       '가장 이른 기록부터 차례로 탭하면, 포스트잇 뒤에 숨은 메모가 드러날 거예요.'
     ],
     desk: [
-      '중앙 책상의 서류철을 열어 보세요. 세 건이 섞여 있어요.',
+      '캐비닛에 무엇이 등록됐는지, 그리고 누가 서류부터 손댔는지가 책상 서류철에 있어요.',
       '각 서류의 시각을 화이트보드 동선과 대조해 보세요. 하나만 앞뒤가 안 맞아요.',
       '그 문서가 주장하는 시각에 김지훈 씨가 어디 있었는지 떠올려 보세요. 비는 시간의 길이가 단서예요.'
     ],
     laptop: [
-      '책상 위 노트북 감사 로그를 확인해 주세요.',
+      '봉인 절차를 건너뛴 사람이 누구인지, 노트북 감사 로그에 남아 있어요.',
       '외부 접속이 아니라, 삭제 명령이 찍힌 줄을 찾으세요. 권한 코드가 함께 적혀 있어요.',
       '삭제 시도 줄을 고르면 슬롯 표기가 보여요. 그 표기의 끝자리를 기억해 두세요.'
     ],
     cabinet: [
-      '오른쪽 철제 캐비닛 다이얼을 보세요. 숫자는 이미 세 곳에서 모았어요.',
+      '세 기록이 모였어요. 로그가 사라지기 전에 봉인 상태를 확인해요.',
       '화이트보드 메모, 책상 서류의 빈 시간, 노트북 슬롯 표기. 이 순서대로예요.',
       '각 단서에서 숫자 하나씩만 가져오세요. 메모의 게이트웨이 표기가 첫 자리예요.'
     ],
     move_b2: [
-      '캐비닛에서 얻은 열쇠 태그에 적힌 장소를 확인하세요.',
+      '열쇠 태그가 원본 SSD의 장소를 가리키고 있어요.',
       '화면 위쪽 이동 버튼이 활성화됐을 거예요.',
       '패킷 헤더의 발신 위치와 열쇠 태그가 같은 곳을 가리켜요. 구관 지하로 내려가세요.'
     ],
     boxes: [
-      '왼쪽 선반과 박스 사이 케이블부터 확인하세요.',
+      '이 은신처 관리자가 남긴 표식부터예요. 케이블 끝 메모를 찾아요.',
       '박스 안 메모에 접속 정보와 케이블 색이 적혀 있어요. 메모를 끝까지 읽어 보세요.',
       '활성 케이블은 메모에 적힌 색이에요. 접속 주소와 포트도 메모 안에 있어요.'
     ],
     power: [
-      '모니터가 꺼져 있어요. 전원부터 확인하세요.',
+      '꺼진 모니터 뒤에 터미널이 숨어 있어요. 전원부터 살려요.',
       '철문 옆 벽면을 살펴보세요. 작은 스위치가 있어요.',
       '스위치를 올리면 랙과 모니터에 전원이 들어와요.'
     ],
     monitors: [
-      '켜진 모니터에 접속해야 해요. 필요한 정보는 박스 메모에 있어요.',
+      '복호화 USB가 여는 터미널이에요. 접속 정보는 관리자 메모에 있어요.',
       '메모의 주소와 포트를 입력한 뒤, 캐비닛에서 얻은 보안 USB를 적용하세요.',
       '연결이 먼저, USB 적용이 나중이에요. 순서를 바꾸면 복호화가 시작되지 않아요.'
     ],
     rack: [
-      '서버 랙 안쪽 SSD를 강제 분리하면 데이터가 지워져요.',
+      '원본을 지우지 않고 꺼내는 순서가 관리자 메모에 있어요.',
       '박스 메모에 안전 분리 순서가 적혀 있어요. 메모를 다시 읽어 보세요.',
       '중계를 먼저 끊고, 기록을 남긴 뒤, 마지막에 분리하는 흐름이에요.'
     ],
     door: [
-      '철문 비상 키패드를 보세요. 조합 규칙은 랙 안쪽 메모에 있어요.',
+      '우릴 가둔 쪽이 쓰는 두 코드가 해제 규칙이에요. 랙 안쪽 메모를 봐요.',
       '메모는 두 코드의 숫자 부분을 이어 붙이라고 해요. 둘 다 오늘 밤 본 코드예요.',
       '내부 권한 코드의 숫자, 그다음 단말기 식별자의 숫자 순서예요.'
     ]
@@ -1932,7 +1936,7 @@
     panToObjective(false);
     sfx('door_open');
     if (target === 'server') {
-      say('을지로 구관 지하 2층… 곰팡이 냄새랑 식어가는 먼지 냄새가 진동하네요. 듀얼 모니터 두 대 모두 꺼져 있어요. 먼저 왼쪽 선반의 케이블과 박스부터 확인해 볼까요?');
+      say('구관 B2예요. 열쇠 태그가 가리킨 곳이 맞아요. 모니터는 꺼져 있고, 랙은 잠겨 있어요. 이 은신처를 관리한 사람이 남긴 메모부터 찾아야 해요. 케이블 끝에 뭔가 붙어 있어요.');
     } else {
       say('다시 특수수사팀 사무실입니다. 놓친 단서가 있는지 확인하고 준비되면 은신처로 돌아가요.');
     }
@@ -2044,7 +2048,7 @@
     }).join('');
     openModal('whiteboard', '사건 관계도 · 타임라인 대조', `
       <h3 class="modal-title">화이트보드 사건 관계도</h3>
-      <p class="modal-desc">비에 젖은 창가 옆 보드에 사진과 포스트잇이 어지럽게 붙어 있다. 제보자 김지훈 씨의 마지막 행적을 <strong>시간순(이른 시각 → 늦은 시각)</strong>으로 순서대로 선택하세요.</p>
+      <p class="modal-desc">당직 인수인계 보드다. 오늘 밤 사무실을 드나든 사람과 김지훈의 동선 사진이 한곳에 붙어 있다. 패킷 헤더의 시각이 실제 동선과 맞는지부터 확인해야 한다. 마지막 행적을 <strong>시간순(이른 시각 → 늦은 시각)</strong>으로 맞춰 보자.</p>
       <div class="order-list">${itemsHtml}</div>
       <div class="inline-err" id="tl-err"></div>
       <div class="modal-footer-row">
@@ -2065,7 +2069,7 @@
             addItem('timeline_memo');
             sfx('unlock');
             toast('단서 확보: 타임라인 메모 (자물쇠 ① = 2)');
-            say('맞아요. 22시 38분에서 23시 05분까지 정확히 27분이 비어요. 그리고 이 포스트잇 뒤 보세요 — ‘경유 게이트웨이 2번’. 캐비닛 다이얼 첫째 자리는 2겠네요.');
+            say('동선이 이어져요. 22시 14분 CCTV, 22시 38분 토큰, 23시 05분 패킷. 그런데 토큰 발급 뒤 패킷까지 27분이 비어요. 그 시간에 김지훈 씨는 어디 있었을까요. 포스트잇 뒤에는 인수인계 메모, ‘경유 게이트웨이 2번’이 적혀 있어요. 봉인 코드의 첫 조각이에요.');
             openWhiteboard();
             return;
           } else {
@@ -2073,7 +2077,7 @@
             state.timelinePick = [];
             openWhiteboard();
             document.getElementById('tl-err').textContent = '시간 순서가 맞지 않습니다. 시각이 가장 이른 기록부터 눌러주세요.';
-            say('아뇨, 시각이 꼬였어요. 22시 14분부터 차근차근 맞춰봐요.');
+            say('그 순서면 동선이 거꾸로예요. 사람이 이동한 순서대로 다시 봐요.');
             return;
           }
         }
@@ -2103,7 +2107,7 @@
     }
     openModal('desk', '중앙 책상 · 서류 및 증거 봉투', `
       <h3 class="modal-title">책상 위 수사 서류철</h3>
-      <p class="modal-desc">식은 종이컵과 파일 사이, 김지훈 씨 관련 보고서 3건이 놓여 있다. 실제 포렌식 타임라인(22:38~23:05)과 <strong>모순되는 위조 문서 1건</strong>을 찾아내세요.</p>
+      <p class="modal-desc">캐비닛 봉인 등록 서류가 이 책상 서류철에 있다. 무엇이 등록됐는지 알아야 캐비닛을 여는 의미가 있다. 그런데 보고서 3건 중 하나는 방금 확인한 동선(22:38~23:05)과 <strong>모순된다</strong>. 누군가 서류부터 손댔다.</p>
       <div class="doc-grid">
         <button class="doc-card" data-doc="a">
           <div class="doc-head"><span>문서 A · 기지국 수신 기록</span><span>22:41</span></div>
@@ -2127,12 +2131,12 @@
           addItem('receipt_orig');
           sfx('unlock');
           toast('단서 확보: 원본 영수증·메모 (자물쇠 ② = 7)');
-          say('찾았어요! 22시 41분 을지로 기지국, 23시 05분 제보 패킷, 그리고 구관 B2 출입 메모까지 전부 국내 기록인데 22시 50분 출국 완료라니 앞뒤가 안 맞아요. 메모의 ‘공백 27분의 끝자리 7’이 캐비닛 둘째 자리예요.');
+          say('이 출국 보고서, 거짓말이에요. 22시 41분 을지로 기지국, 23시 05분 패킷까지 국내 기록인데 22시 50분에 출국 완료라니요. 누군가 김지훈 씨를 이미 나간 사람으로 만들려 했어요. 서류 여백의 ‘공백 27분’ 메모가 봉인 코드 둘째 조각이고요.');
           openDesk();
         } else {
           sfx('error');
           document.getElementById('desk-err').textContent = '이 문서는 타임라인과 일치합니다. 다시 확인하세요.';
-          say('그 기록은 실제 시각이랑 앞뒤가 맞아요. 동선이 말이 안 되는 서류를 골라주세요.');
+          say('그 서류는 동선과 맞아요. 말이 안 되는 쪽을 골라야 해요.');
         }
       });
     });
@@ -2157,7 +2161,7 @@
     }
     openModal('laptop', '포렌식 노트북 · 화면 켜짐', `
       <h3 class="modal-title">노트북 감사 로그 분석</h3>
-      <p class="modal-desc">푸른 빛을 내며 켜져 있는 노트북 화면에 어젯밤 감사 로그가 떠 있다. <strong>증거 인멸 정황이 담긴 삭제 시도 로그 1줄</strong>을 선택하세요.</p>
+      <p class="modal-desc">캐비닛 봉인은 혼자 열 수 없게 코드가 세 기록에 나뉘어 적혀 있다. 그렇다면 누가, 어떤 권한으로 그 절차를 건너뛰려 했는가. 감사 로그에 <strong>삭제 시도 1줄</strong>이 남아 있다.</p>
       <div class="log-terminal">
         <button class="log-line" data-log="1">22:18:11 | EXT_PROXY | SYNC /relay/status.json | OK</button>
         <button class="log-line" data-log="2">22:38:14 | SYS_AUTO | TOKEN_ISSUE /temp/br01 | OK</button>
@@ -2173,13 +2177,13 @@
           addItem('log_fragment');
           sfx('unlock');
           toast('단서 확보: 삭제 로그 복구본 (자물쇠 ③ = 4)');
-          say('선배… 이거 보세요. 외부 해킹이 아니에요. 내부 권한 코드 D-09가 BR-01 감사 로그를 지우려 했어요. 복구된 슬롯 번호가 04번이니까, 자물쇠 마지막 숫자는 4입니다.');
+          say('외부 해킹이 아니야. 내부 권한 D-09가 봉인 절차를 건너뛰고 감사 로그부터 지우려 했어. 슬롯 표기까지 남았으니, 캐비닛은 아직 안 열렸다는 뜻이다. 지금 열면 봉인 상태 그대로 확인할 수 있어.', true, 'dohyun');
           openLaptop();
         } else {
           sfx('error');
           btn.classList.add('bad');
           document.getElementById('lap-err').textContent = '정상 처리된 로그입니다. 삭제 명령(DELETE)이 찍힌 줄을 찾으세요.';
-          say('그건 정상 로그예요. 누군가 의도적으로 지우려 한 흔적이 있을 거예요.');
+          say('그건 정상 기록이에요. 지우려 한 흔적이 있는 줄을 찾아야 해요.');
         }
       });
     });
@@ -2234,7 +2238,7 @@
     openModal('detective', '사무실 안쪽 · 야근 중인 형사', `
       <h3 class="modal-title">뒷자리 동료 형사</h3>
       <p class="modal-desc">스탠드 불빛 아래에서 동료 형사가 말없이 서류에 무언가를 기록하고 있다. 빗소리가 워낙 커서 고개조차 들지 않는다.</p>
-      <div class="clue-box">“지금은 캐비닛부터 확인해. 윗선에서 내일 아침 이 사건 파일 회수하라고 내려왔으니까.”</div>
+      <div class="clue-box">“봉인 캐비닛은 절차대로 열어. 내일 아침 윗선에서 이 사건 파일 회수하라고 내려왔으니까, 오늘 밤 기록이 전부야.”</div>
     `);
     say('윤태석 선배님도 이 시간까지 야근하시네요… 선배, 목소리 조금만 낮춰요. 일단 우리끼리 확실한 원본부터 챙겨요.');
   }
@@ -2295,20 +2299,20 @@
     if (!clueChecks.every(([, done]) => done)) {
       openModal('cabinet', '철제 증거 캐비닛 · 단서 부족', `
         <h3 class="modal-title">잠긴 철제 증거 캐비닛</h3>
-        <p class="modal-desc">황동 다이얼 자물쇠가 걸려 있다. 증거 태그에는 세 가지 기록을 대조하라고 적혀 있지만, 아직 확인하지 않은 단서가 있다.</p>
+        <p class="modal-desc">봉인 캐비닛이다. 코드는 한 사람이 혼자 열지 못하도록 당직 기록 세 곳에 나뉘어 적혀 있다. 아직 확인하지 않은 기록이 있다.</p>
         <div class="clue-box">
           ${clueChecks.map(([label, done]) => `${done ? '✓' : '○'} ${label}`).join('<br>')}
         </div>
         <p class="modal-desc">세 단서를 모두 확인한 뒤 다시 오세요.</p>
       `);
-      say('캐비닛 숫자는 세 단서를 대조해야 나와요. 아직 확인하지 않은 기록부터 챙겨요.');
+      say('이 캐비닛, 혼자서는 못 열게 설계돼 있어요. 코드는 당직 기록 세 곳에 나뉘어 있거든요. 그런데 누군가는 그 절차 없이 열려고 했어요. 남은 기록부터 확인해요.');
       return;
     }
 
     const renderDials = () => {
       openModal('cabinet', '철제 증거 캐비닛 · 황동 자물쇠', `
         <h3 class="modal-title">잠긴 철제 증거 캐비닛</h3>
-        <p class="modal-desc">굳게 닫힌 철제 문짝에 황동 다이얼 자물쇠가 걸려 있다. 낡은 종이 증거 태그에는 다음 순서가 희미하게 적혀 있다.</p>
+        <p class="modal-desc">세 기록이 모였다. 동선 메모, 서류의 빈 시간, 감사 로그의 슬롯 표기. 봉인 태그의 순서대로 맞추면, 로그가 사라지기 전에 봉인 상태를 우리 눈으로 확인할 수 있다.</p>
         <div class="clue-box">증거 태그 메모: <strong>[최초 경유 게이트웨이] - [공백 분(일의 자리)] - [관리 슬롯 번호]</strong></div>
         <div class="dial-row">
           ${[0,1,2].map(i => `
@@ -2348,7 +2352,7 @@
           addItem('usb_patch');
           sfx('unlock');
           toast('캐비닛 개방! 열쇠 및 보안 USB 확보');
-          say('열렸어요! 안에 있던 열쇠에 ‘을지로 구관 B2’라고 적혀 있고, 1차 복호화 USB도 그대로 있어요. 이제 상단 버튼으로 불법 중계 서버 은신처로 이동해요!');
+          say('열렸어요. 봉인은 그대로예요. 열쇠 태그에는 ‘을지로 구관 B2’, 복호화 USB도 그대로 있어요. 원본 SSD는 그 은신처 단말기에 있다는 뜻이에요. 삭제가 닿기 전에 가요.');
           updateHUD();
           openCabinet();
         } else {
@@ -2371,7 +2375,7 @@
     if (!state.solved.boxes) {
       openModal('boxes', '은신처 금속 선반 · 케이블 추적', `
         <h3 class="modal-title">폐기 예정 장비 박스 &amp; 케이블</h3>
-        <p class="modal-desc">녹슨 금속 선반 아래로 세 가닥의 LAN 케이블이 얽혀 있다. 작업대 쪽으로 이어지는 <strong>활성 케이블</strong>을 골라 따라가세요. 케이블 끝에는 손글씨 메모가 테이프로 붙어 있다.</p>
+        <p class="modal-desc">케이블 세 가닥 중 살아 있는 하나에만 손글씨 메모가 붙어 있다. 관리자가 자기만 알아보게 남긴 표식이다. 작업대 쪽으로 이어지는 <strong>활성 케이블</strong>을 따라가자.</p>
         <div class="cable-grid">
           <button class="cable-btn" data-cable="black"><span class="cable-swatch" style="background:#23272e"></span>검은 케이블 — 선반 뒤로 늘어짐</button>
           <button class="cable-btn" data-cable="blue"><span class="cable-swatch" style="background:#2f6fb4"></span>파란 케이블 — 작업대 쪽으로 이어짐</button>
@@ -2387,7 +2391,7 @@
             updateHUD();
             sfx('unlock');
             toast('단서 확보: 케이블 배선 메모');
-            say('파란 케이블 끝에 메모가 붙어 있어요. 접속 정보와 SSD 안전 분리 순서가 적혀 있네요. 이제 철문 옆 벽면 스위치로 전원을 켜서 모니터를 부팅해 봐요.');
+            say('메모에 접속 정보와 SSD 안전 분리 순서가 적혀 있어요. 관리자는 원본을 지우지 않고 꺼내는 법까지 남겨 뒀어요. 이제 전원을 살려야 모니터가 무엇을 숨기고 있는지 볼 수 있어요.');
             openBoxes();
           } else {
             sfx('error');
@@ -2443,7 +2447,7 @@
       saveState();
       if (state.solved.power) {
         toast('전원 공급 시작 — 듀얼 모니터 부팅됨');
-        say('우웅 하고 서버 팬이 돌아가기 시작했어요! 듀얼 모니터도 화면이 들어왔네요. 이제 모니터에 IP랑 포트를 연결해요.');
+        say('서버 팬이 돌아요. 모니터가 켜졌어요. 메모의 주소로 접속하고, 캐비닛에서 가져온 복호화 USB를 적용하면 BR-01 터미널이 열릴 거예요.');
       } else {
         say('전원을 다시 차단했어요. 작업을 계속하려면 다시 올려주세요.');
       }
@@ -2518,7 +2522,7 @@
         state.solved.monitors = true;
         sfx('unlock');
         toast('BR-01 터미널 복호화 성공!');
-        say('연결됐어요! 보안 USB 패치 통과! 잠깐만요… 경고 떴어요. 내부 권한 D-09가 방금 원격으로 붙었어요! 지금 바로 서버 랙에서 SSD부터 안전 분리해요!');
+        say('D-09가 붙었어. 우리 접속을 보고 있다는 뜻이다. 랙부터 열어. 메모의 순서대로, 원본을 지우지 않고 꺼내야 해.', true, 'dohyun');
         updateHUD();
         saveState();
         openMonitors();
@@ -2599,7 +2603,7 @@
             addItem('ssd_01');
             sfx('unlock');
             toast('핵심 증거 확보: 암호화 SSD (#01)');
-            say('해냈어요! ‘9인의 기록 중 첫 번째 원본’ 확보 완료! 잠깐… 방금 철문 걸쇠 잠기는 소리 들렸어요?! 누가 원격으로 잠갔어요. 랙 안쪽 메모 보고 철문 해제해요!');
+            say('원본 SSD 확보했어요. 그런데 철문이 원격으로 잠겼어요. 우릴 안에 가두고 기록부터 지우려는 거예요. 랙 안쪽 메모의 해제 규칙을 봐요.');
             updateHUD();
           }
           saveState();
@@ -2623,7 +2627,7 @@
         <h3 class="modal-title">굳게 닫힌 철제 출입문</h3>
         <p class="modal-desc">두꺼운 철문이 잠겨 있다. 아직 <strong>원본 SSD (#01)</strong>를 확보하기 전에는 빈손으로 나갈 수 없다.</p>
       `);
-      say('문은 굳게 닫혀 있어요. 일단 서버 랙에서 암호화 SSD부터 확보해야 해요.');
+      say('빈손으로 나가면 원본은 여기 남아 지워져요. SSD부터 확보해요.');
       return;
     }
 
@@ -2941,8 +2945,8 @@
       saveState();
       overlay.classList.remove('open');
       say(missed > 0
-        ? '놓친 줄은 제가 백업에서 복원했어요, 선배. 삭제 속도가 점점 빨라지고 있어요. 화이트보드부터 건져요.'
-        : '전부 건졌어요, 선배. 삭제가 시작됐다는 건, 우리가 맞는 곳을 보고 있다는 뜻이에요.');
+        ? '놓친 줄은 백업에서 복원했어요. 그런데 본문이 없어요, 선배. 헤더만 남았어요. 원본 SSD는 BR-01 단말기, 열쇠와 복호화 USB는 증거 캐비닛에 봉인 등록돼 있대요. 그리고 지금, 그 캐비닛 접근 로그가 지워지고 있어요.'
+        : '전부 건졌는데 본문이 없어요, 선배. 헤더만 남았어요. 원본 SSD는 BR-01 단말기, 열쇠와 복호화 USB는 증거 캐비닛에 봉인 등록. 그런데 삭제 명령이 캐비닛 접근 로그부터 지우고 있어요.');
     }
     lines.forEach((text, i) => {
       const b = document.createElement('button');
@@ -2964,7 +2968,7 @@
     document.getElementById('opening-skip').onclick = () => finish(lines.length - locked);
     timers.push(setTimeout(() => { doneBtn.disabled = false; }, 1400 + lines.length * 900));
     overlay.classList.add('open');
-    say('선배, 패킷이 들어오는 족족 지워지고 있어요. 줄을 눌러 잠가주세요!', true);
+    say('패킷이 들어오는 족족 지워지고 있어요. 줄을 눌러 잠가주세요!', true);
   }
 
   document.getElementById('btn-start').addEventListener('click', () => {
